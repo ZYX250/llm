@@ -3,7 +3,7 @@
 覆盖：标题树（outline）、作者/机构/邮箱、摘要截断、表格假阳性过滤、
 图表/图注抽取、单栏阅读顺序不误判双栏、统一 paper.json 结构。
 
-依赖 backend/papers 下的官方测试 PDF；缺失时自动 skip。
+优先使用仓库 pdf/ 下的官方测试 PDF，缺失时回退 backend/papers；仍缺失时自动 skip。
 """
 import os
 
@@ -12,8 +12,16 @@ import pytest
 import pdf_parser
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-V1 = os.path.join(HERE, "..", "papers", "eb4e4de195", "1706.03762v1.pdf")
-V7 = os.path.join(HERE, "..", "papers", "6ac088d680", "1706.03762v7.pdf")
+
+
+def _pdf(name, pid):
+    cands = [os.path.join(HERE, "..", "..", "pdf", name),
+             os.path.join(HERE, "..", "papers", pid, name)]
+    return next((p for p in cands if os.path.exists(p)), cands[0])
+
+
+V1 = _pdf("1706.03762v1.pdf", "eb4e4de195")
+V7 = _pdf("1706.03762v7.pdf", "6ac088d680")
 
 
 def _parse(path):

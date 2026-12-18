@@ -10,6 +10,8 @@ cd backend
 ```
 预期：`83 passed`（解析质量 8 + diff 4 + future_work 4 + rerank 4 + planner 7 + critic 5 + feedback 3 + graph_evidence 3 + endpoints 12 + 原有 24 + agent 3 + reviewer 6）。
 
+注：测试优先读取仓库 `pdf/` 下的官方测试集，缺失时才回退 `backend/papers`；因此 GitHub CI 中也能完整跑通 83 条。
+
 ## 1.1 Agent 任务成功率评测（离线）
 
 ```cmd

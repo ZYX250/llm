@@ -17,7 +17,9 @@ import pdf_parser  # noqa: E402
 import rerank  # noqa: E402
 from vectorstore import VectorStore  # noqa: E402
 
-V7 = os.path.join(BACKEND, "papers", "6ac088d680", "1706.03762v7.pdf")
+V7 = os.path.join(BACKEND, "..", "pdf", "1706.03762v7.pdf")
+if not os.path.exists(V7):
+    V7 = os.path.join(BACKEND, "papers", "6ac088d680", "1706.03762v7.pdf")
 
 
 def _norm(t):

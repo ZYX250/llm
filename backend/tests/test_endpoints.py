@@ -6,7 +6,9 @@ import pytest
 import main
 from main import FeedbackBody, RoadmapBody, SummaryBody, VersionBody
 
-V7 = os.path.join(os.path.dirname(__file__), "..", "papers", "6ac088d680", "1706.03762v7.pdf")
+V7 = os.path.join(os.path.dirname(__file__), "..", "..", "pdf", "1706.03762v7.pdf")
+if not os.path.exists(V7):
+    V7 = os.path.join(os.path.dirname(__file__), "..", "papers", "6ac088d680", "1706.03762v7.pdf")
 
 
 def test_agent_plan_returns_steps():

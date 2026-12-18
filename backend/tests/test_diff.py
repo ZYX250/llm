@@ -7,8 +7,17 @@ import diff_engine
 import pdf_parser
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-V1 = os.path.join(HERE, "..", "papers", "eb4e4de195", "1706.03762v1.pdf")
-V7 = os.path.join(HERE, "..", "papers", "6ac088d680", "1706.03762v7.pdf")
+
+
+def _pdf(name, pid):
+    """优先使用仓库 pdf/ 下的官方测试集（CI 自带），缺失时回退 backend/papers。"""
+    cands = [os.path.join(HERE, "..", "..", "pdf", name),
+             os.path.join(HERE, "..", "papers", pid, name)]
+    return next((p for p in cands if os.path.exists(p)), cands[0])
+
+
+V1 = _pdf("1706.03762v1.pdf", "eb4e4de195")
+V7 = _pdf("1706.03762v7.pdf", "6ac088d680")
 
 
 @pytest.fixture(scope="module")

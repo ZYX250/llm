@@ -7,7 +7,9 @@ import future_work
 import pdf_parser
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-V7 = os.path.join(HERE, "..", "papers", "6ac088d680", "1706.03762v7.pdf")
+V7 = os.path.join(HERE, "..", "..", "pdf", "1706.03762v7.pdf")
+if not os.path.exists(V7):
+    V7 = os.path.join(HERE, "..", "papers", "6ac088d680", "1706.03762v7.pdf")
 
 
 @pytest.fixture(scope="module")
