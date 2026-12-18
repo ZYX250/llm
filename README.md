@@ -17,6 +17,7 @@ llm_competition/
 ├── deploy_demo.ps1      # 本地 Windows 一键演示（含 ngrok 隧道，适合现场答辩）
 ├── README.md
 ├── docs/                # TECHNICAL / EVALUATION / RELATED_WORK / DEFENSE / INNOVATION / VIDEO_SCRIPT
+├── doc/                 # 技术文档 v3：Technical_Document.pdf + Technical_Document_v3.docx（2026-12-18）
 ├── backend/
 │   ├── main.py            # FastAPI 应用与全部路由（含持久化/异步解析/Agent多步）
 │   ├── llm.py             # 大模型封装（含磁盘结果缓存）
@@ -25,7 +26,7 @@ llm_competition/
 │   ├── graph_engine.py    # 引用图谱 + PageRank/中介中心性挖掘基石论文
 │   ├── viz_engine.py      # CSV 数据可视化 + 学术 Figure Caption
 │   ├── arxiv_engine.py    # arXiv 检索 + GitHub 可复现标记 + 个性化推荐
-│   ├── agent.py           # Agent 编排：按 Planner 计划执行 + ReAct 兜底 + Critic 校验
+│   ├── agent.py           # 多角色 Agent 状态机：Planner→Executor→Writer→Critic，token 流式
 │   ├── planner.py         # 任务规划（规则 / LLM JSON，参数化步骤）
 │   ├── critic.py          # 最终回答校验（引用 / 数值 / 目标覆盖）
 │   ├── rerank.py          # 两阶段检索重排（离线关键词兜底，预留 cross-encoder）
@@ -141,7 +142,7 @@ npm run dev
 - **向量库持久化**：论文解析结果与元数据落盘到 `backend/papers/*.json`，重启自动恢复，不丢失文献库与图谱。
 - **LLM 结果缓存**：`llm.py` 内置磁盘缓存（默认 7 天 TTL），重复问题/翻译直接命中，省 token、提速、防抖。
 - **长 PDF 异步解析**：上传即返回，后台线程解析，前端实时进度条；541 页长文档不再阻塞接口。
-- **Agent 多步编排**：`/agent/plan` 产出带参计划，`/agent/chat` 按计划顺序执行并在前端展示步骤条；无 plan 时保留 ReAct 兜底。
+- **Agent 多步编排**：PlannerAgent 规划 → ExecutorAgent 执行工具 → WriterAgent 撰写 → CriticAgent 校验/触发修订；状态迁移与最终回答 token 流式通过 SSE 推送。
 - **抗幻觉增强**：QA 系统提示加入护栏（禁止臆造、证据不足明确说明、区分事实与推测）；返回命中**置信度分级**（高/中/低）与原文锚点。
 - **ECharts 本地化**：图表库下载到本地，离线也能生成引用图谱。
 
@@ -154,7 +155,7 @@ npm run dev
 `pdf/` 与 `baseline/` 保留在 GitHub 仓库用于复现与证据核验，不进入提交 ZIP（`pack.ps1` 已排除）。
 
 ## 验证要点（对应评审）
-- **Agent/工作流（35%）**：`/agent/plan` 产出有序计划，`/agent/chat` 与 `/agent/chat/stream` 按计划顺序执行工具（SSE trace），最终回答过 Critic（fail 自动重答一次），会话记忆落盘；无 plan 时保留 ReAct 多轮兜底
+- **Agent/工作流（35%）**：`/agent/chat` 与 `/agent/chat/stream` 走 PlannerAgent→ExecutorAgent→WriterAgent→CriticAgent 状态机（共享黑板、显式 state 事件、Critic 失败触发修订）；WriterAgent 最终回答 token 级流式；会话记忆落盘
 - **抗幻觉 RAG**：混合检索（RRF 融合定序）+ 回答带 `[1][2]` 引用编号 + **程序判定层**（引用越界判 fail、数值无出处判 fail、误引判 warn）+ 置信度分级
 - **多模态解析**：扫描件自动 OCR、标题树、公式（数学字体启发式）、表格、参考文献，长文档异步解析
 - **工程可复现**：模块化解耦、requirements.txt、磁盘持久化、结果缓存、本地 ECharts、83 条 pytest
@@ -173,11 +174,11 @@ Agent 任务成功率评测：
 cd backend
 .venv\Scripts\python.exe eval\agent_eval.py
 ```
-离线规则规划 `task_success_rate` 1.0（12/12，多步任务 2/2）；`--live` 可跑 Planner→工具→Critic 全链路（需要 API Key 与已入库论文）。
+离线规则规划 `task_success_rate` 1.0（12/12，多步任务 2/2，平均计划 1.17 步）；`--live` 走真实 API 的 AgentStateMachine，2026-12-18 实测 12/12 成功、2/2 多步、平均初始计划 **1.75 步**，Critic 9 pass / 3 warn / 0 fail，报告见 `backend/eval/agent_eval_report_live.json`。
 
 ## 评测与学术证据
 
-- `docs/EVALUATION.md`：研究问题、数据集、指标、效度威胁；含 rerank 消融（MRR 0.7736→0.8819）、46 条程序化校验基准、Agent 离线 12/12、已知盲区。
+- `docs/EVALUATION.md`：研究问题、数据集、指标、效度威胁；含 rerank 消融（MRR 0.7736→0.8819）、46 条程序化校验基准、Agent 线上 12/12（平均 1.75 步）与离线回退、已知盲区。
 - `docs/RELATED_WORK.md`：与 Self-RAG / CRAG / CoVe / ALCE / GraphRAG / PaperQA2 等工作的关系与差异化主张。
 - 复现命令：`python eval/run_eval.py`、`python eval/critic_eval.py`、`python eval/agent_eval.py`。
 

@@ -1128,7 +1128,9 @@ def agent_chat(body: AgentBody):
     也会把这些原文当成自己之前说过的话。
     """
     hist = SESSIONS.get(body.session_id, [])
-    plan_in = body.plan or planner.make_plan(body.query)
+    # 不在这里预规划：让 AgentStateMachine 的 PlannerAgent 成为真正的第一步；
+    # 若调用方显式给了 plan（例如前端先用 /agent/plan 预览），则直接使用。
+    plan_in = body.plan if isinstance(body.plan, dict) else None
     steps, result = agent.run_plan(body.query, history=hist, run_tool=_run_tool, plan=plan_in)
     plan = result.get("plan") or []
     if not plan and steps:
@@ -1145,18 +1147,20 @@ def agent_chat(body: AgentBody):
 
 @app.post("/agent/chat/stream")
 async def agent_chat_stream(body: AgentBody):
-    """SSE 版 Agent：ReAct 每一步边执行边推送，前端可逐步渲染推理轨迹。"""
+    """SSE 版多角色 Agent：推送 state / step / token / replace，最终 done 带结果。"""
     hist = list(SESSIONS.get(body.session_id, []))
-    plan_in = body.plan or planner.make_plan(body.query)
+    plan_in = body.plan if isinstance(body.plan, dict) else None
 
     def gen():
         steps, result = [], {}
-        for ev, data in agent.run_plan_events(body.query, history=hist, run_tool=_run_tool, plan=plan_in):
+        for ev, data in agent.run_plan_events(body.query, history=hist, run_tool=_run_tool,
+                                              plan=plan_in, stream=True):
+            if ev == "final":
+                result = data
+                continue
             if ev == "step":
                 steps.append(data)
-                yield "data: " + json.dumps({"step": data}, ensure_ascii=False) + "\n\n"
-            else:
-                result = data
+            yield "data: " + json.dumps({ev: data}, ensure_ascii=False) + "\n\n"
         SESSIONS.setdefault(body.session_id, []).append({"role": "user", "content": body.query})
         if result.get("answer"):
             SESSIONS[body.session_id].append({"role": "assistant", "content": result["answer"]})

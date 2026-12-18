@@ -10,7 +10,7 @@
 │  前端 Vue3 + Vite（阅读 / 问答 / 检索 / 图谱 / 写作 / Agent）      │
 │  · 阅读：分页正文 + 中英对照 + 真实标题树目录（无标题树回退每页概览）    │
 │  · 问答：SSE 流式 + 溯源锚点 + 置信度 + Critic 校验               │
-│  · Agent：plan → 按计划执行 → critic 校验 三段轨迹               │
+│  · Agent：Planner→Executor→Writer→Critic 状态机 + token 流式        │
 └──────────────┬───────────────────────────────────────────────┘
                │ /api（vite 代理 / nginx 反代，去掉前缀）
 ┌──────────────▼───────────────────────────────────────────────┐
@@ -43,16 +43,14 @@
 
 复现：`cd backend && python -c "import pdf_parser; print(pdf_parser.parse_pdf('../pdf/1706.03762v7.pdf')['headings'])"`
 
-## 3 Agent：Planner → Executor → Critic（P2-1）
+## 3 多角色 Agent 状态机：Planner → Executor → Writer → Critic（P2-1）
 
-- **Planner**（`planner.py`）：执行前把意图拆成有序多步工具计划（含参数与理由）；规则路径离线可复现，LLM JSON 精排失败自动回退。接口 `GET /agent/plan?q=`。
-- **Executor**（`agent.py`）：`/agent/chat` 按 `planner.make_plan` 的步骤顺序执行工具（act→observe，SSE 逐步推送 trace），再让模型基于工具结果汇总；无 plan 时保留 ReAct 多轮循环兜底。
-- **Critic**（`critic.py`）：给出答案前程序化复核四类问题：
-  1. 引用越界（[n] 超出本次检索片段 1..N）
-  2. 数值无出处 / 标错编号（复用 verify.py）
-  3. 未标注 [n] 的事实断言（warn）
-  4. 未覆盖规划目标关键词（warn）
-  输出结构化 verdict + suggestions，已接入 `/qa`、`/qa/stream` 以及 Agent 最终回答（fail 时自动重答一次，仍 fail 则拒答）。
+- **PlannerAgent**（`planner.py`）：执行前把意图拆成有序多步工具计划（含参数与理由）；有 API Key 时走 LLM JSON 规划，失败/离线回退规则。接口 `GET /agent/plan?q=` 可预览。
+- **ExecutorAgent**（`agent.py`）：按计划顺序执行工具，把结果写入共享黑板；发出 `step` 事件与 `state` 迁移事件。
+- **WriterAgent**：基于编号工具观察撰写；`stream=True` 时用 `llm.stream_chat` 产出 `token` 事件，最终回答可 token 级流式；非流式用于 `/agent/chat` 与评测。
+- **CriticAgent**（`critic.py` / `verify.py`）：引用越界、数值无出处/标错、未标注断言、目标覆盖；fail 时触发 Writer 修订一次，仍 fail 则拒答；结构编号（年份/页码/行首序号/Markdown 小节编号）豁免。
+- 状态机：`planning → executing → drafting ⇄ critiquing/revising → done/refused`；共享黑板保存 plan/observations/draft/verdict/trace，SSE 事件为 `state/step/token/replace/final`。
+- 线上实测（2026-12-18）：12 个任务 12/12（多步 2/2）、平均初始计划 1.75 步，Critic 9 pass / 3 warn / 0 fail；证据 `eval/agent_eval_report_live.json`。
 
 ## 4 检索与评测（P2-2）
 
@@ -67,7 +65,7 @@
 
 复现：`cd backend && python eval/run_eval.py`（产出 eval/eval_report.json）。本次 dense 不可用，结果降级为 sparse；rerank 只证明离线关键词重排的增量，不外推到 cross-encoder。
 
-- Agent 任务评测：`backend/eval/agent_eval.py` + `agent_tasks.json`（12 个任务，其中 2 个多步）；离线规则规划 `task_success_rate=1.0`（12/12）、`multi_step_success_rate=1.0`；`--live` 可跑 Planner→工具→Critic 全链路（需要 API Key）。
+- Agent 任务评测：`backend/eval/agent_eval.py` + `agent_tasks.json`（12 个任务，其中 2 个多步）；离线规则规划 `task_success_rate=1.0`（12/12，平均 1.17 步）；线上 LLM 实测 12/12、多步 2/2、平均初始计划 **1.75 步**（`eval/agent_eval_report_live.json`），Critic 9 pass/3 warn/0 fail。
 - 程序化校验基准：`backend/eval/critic_eval.py` + `critic_cases.json`（46 条合成样例 + 2 条盲区探针）；当前 verify 与 Critic 的状态一致率均为 1.0，fail/warn P/R/F1 均为 1.0；两类已知盲区（混合回答中的未引用数值、语义越界）见 `docs/EVALUATION.md`。
 - 相关工作和定位：`docs/RELATED_WORK.md`。
 
@@ -89,7 +87,7 @@
 
 - 83 条 pytest：解析质量 8 + diff 4 + future_work 4 + rerank 4 + planner 7 + critic 5 + feedback 3 + graph_evidence 3 + endpoints 12 + 原有 24 + agent 3 + reviewer 6。
 - 检索评测：§4；程序化校验基准与回答级对照协议见 `docs/EVALUATION.md`。
-- 全部后端评测离线可复现（不依赖 LLM/API key）。
+- CI 的测试与离线评测不依赖 LLM/API key；线上 Agent 评测（`--live`）需要 `.env` 中的 API Key。
 
 ## 8 已知局限与后续
 
@@ -98,6 +96,7 @@
 - 阅读页已支持 PDF.js 原版渲染（翻页/缩放/自适应）、引用 `[n]` 跳转、中英联动滚动、划词翻译；KaTeX 公式经 CDN 渲染。PDF 画布层暂不支持文本选择（公式渲染以文字模式为准）。
 - rerank：已给出无重排 vs 离线关键词重排的对照（MRR 0.7736→0.8819）；dense/cross-encoder 的对照仍为后续工作。
 - 程序化校验只检查引用编号、数值与目标覆盖，不做语义蕴含；46 条基准中混合回答未引用数值、语义越界两类盲区会漏检（`EVALUATION.md` §4–5）。
+- Agent 是单底层模型的多角色状态机，不是多模型协同；线上 12 任务为单次运行，尚未做重复采样与答案正确性人工判定。
 - 「谁解决/仍开放」当前实现 arXiv 候选检索（`/future-work/solve`），自动判定仍依赖人工/语义匹配；反馈已落盘但尚未接入排序；一键入库尚未实现。
 - 单机内存向量库、单用户会话；多租户与任务队列为后续工作。
 

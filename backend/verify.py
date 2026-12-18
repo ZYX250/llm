@@ -18,6 +18,12 @@ REF_RE = re.compile(r"\[(\d+)\]")
 PAGE_RE = re.compile(r"第\s*\d+(?:\s*[-–~]\s*\d+)?\s*页")
 # 行首序号（1. / 2、 / (3)）豁免，避免把列表编号当数据
 LIST_MARK_RE = re.compile(r"(?m)^\s*(?:\d+[.、)）]|[（(]\d+[)）])")
+# Markdown 标题 / 小节编号（2.、2.1、- **2.1 ...**）同样是结构标记，不属于数据断言；
+# 否则论文框架类回答里的「2.1 Pre-Transformer」会被当成找不到出处的数值。
+SECTION_RE = re.compile(
+    r"(?m)^\s*(?:#{1,6}\s*)?(?:[-*+]\s+)?(?:\*\*)?"
+    r"(?:\d+(?:\.\d+)+|\d+[.、)）])(?=\s|\*\*|$)"
+)
 # 数值 token：千分位 / 小数 / 科学计数。前面禁止紧贴字母或点（避免从 3.5.1 中间开始匹配），
 # 后面只禁止字母数字（允许句号收尾，否则 "0.000001." 这种句末数值会漏检）
 NUM_RE = re.compile(r"(?<![\w.])(\d{1,3}(?:,\d{3})+|\d+(?:\.\d+)?(?:[eE][+-]?\d+)?)(?![\w])")
@@ -51,6 +57,7 @@ def _clean(text):
     text = REF_RE.sub(" ", text)
     text = PAGE_RE.sub(" ", text)
     text = LIST_MARK_RE.sub(" ", text)
+    text = SECTION_RE.sub(" ", text)
     return text
 
 

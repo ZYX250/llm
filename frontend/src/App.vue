@@ -104,6 +104,7 @@
                 <span v-if="m.role === 'assistant' && m.toolLabel" class="tool-tag">{{ m.toolLabel }}</span>
                 {{ m.text }}
               </div>
+              <div v-if="m.role === 'assistant' && m.roles && m.roles.length" class="agent-roles">🤖 {{ m.roles.join(" → ") }}</div>
               <div v-if="m.role === 'assistant' && m.critic" class="agent-critic">
                 🤖 Critic 校验
                 <span class="conf" :class="m.critic.status==='fail' ? 'c低' : (m.critic.status==='warn' ? 'c中' : 'c高')">
@@ -1332,17 +1333,12 @@ export default {
       this.agentMsgs.push({ role: "user", text: q });
       this.agentInput = ""; this.agentBusy = true; this.scrollChat();
       // 先占一条 assistant 消息：ReAct 每完成一步就填进来，避免"点了没反应"
-      this.agentMsgs.push({ role: "assistant", text: "正在规划…", toolLabel: "", jump: "", steps: [], streaming: true, plan: null, critic: null });
+      this.agentMsgs.push({ role: "assistant", text: "正在规划…", toolLabel: "", jump: "", steps: [], streaming: true, plan: null, critic: null, roles: [] });
       const idx = this.agentMsgs.length - 1;
-      // 先调 Planner，把计划显式展示出来（Plan → ReAct → Critic 的可视化）
-      try {
-        const pr = await this.api("/agent/plan?q=" + encodeURIComponent(q));
-        if (pr && pr.plan) this.agentMsgs[idx].plan = pr.plan;
-      } catch (e) { /* planner 不可用时静默降级 */ }
       try {
         const res = await fetch("/api/agent/chat/stream", {
           method: "POST", headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ query: q, session_id: this.agentSession, plan: this.agentMsgs[idx].plan || null })
+          body: JSON.stringify({ query: q, session_id: this.agentSession, plan: null })
         });
         if (!res.ok || !res.body) throw new Error("HTTP " + res.status);
         const reader = res.body.getReader(); const dec = new TextDecoder();
@@ -1356,6 +1352,25 @@ export default {
             const line = c.trim(); if (!line.startsWith("data:")) continue;
             const payload = line.slice(5).trim(); if (!payload || payload === "[DONE]") continue;
             let obj; try { obj = JSON.parse(payload); } catch (e) { continue; }
+            if (obj.state) {
+              const st = obj.state;
+              if (st.plan) this.agentMsgs[idx].plan = st.plan;
+              if (st.agent) {
+                const roles = this.agentMsgs[idx].roles;
+                if (!roles.length || roles[roles.length - 1] !== st.agent) roles.push(st.agent);
+              }
+              this.scrollChat();
+            }
+            if (obj.token) {
+              const m = this.agentMsgs[idx];
+              if (m.text === "正在规划…") m.text = "";
+              m.text += obj.token.delta || "";
+              this.scrollChat();
+            }
+            if (obj.replace) {
+              this.agentMsgs[idx].text = obj.replace.text || "";
+              this.scrollChat();
+            }
             if (obj.step) {
               this.agentMsgs[idx].steps.push({ action: obj.step.action, tool: obj.step.tool });
               this.scrollChat();
@@ -1608,6 +1623,7 @@ body { font-family: "Microsoft YaHei", "PingFang SC", sans-serif; background: va
 .tool-tag { display: inline-block; background: linear-gradient(120deg,#e8eefc,#efe9fb); color: var(--c1); font-size: 11px; padding: 2px 9px; border-radius: 20px; margin-right: 8px; vertical-align: 1px; }
 .jump-btn { margin-top: 6px; padding: 6px 14px; border: 1px solid #d4ddff; background: #fff; color: var(--c1); border-radius: 9px; font-size: 12px; cursor: pointer; }
 .agent-critic { font-size: 12px; color: #4a5470; margin: 4px 0 6px; }
+.agent-roles { font-size: 12px; color: #6a7494; margin: 4px 0; }
 .jump-btn:hover { background: #eef1ff; }
 .chat-input { display: flex; gap: 12px; padding: 16px 22px; border-top: 1px solid var(--line); }
 .chat-input input { flex: 1; padding: 12px 15px; border: 1px solid #ccd3e6; border-radius: 11px; font-size: 14px; font-family: inherit; }

@@ -39,7 +39,7 @@
 
 1. **确定性证据校验层**：把抗幻觉从 Prompt 约束提升为程序判定（引用白名单、数值逐句回查、标错片段提示）；用 `eval/critic_eval.py` 给出 46 条合成样例的 P/R/F1，并明确其**语义蕴含盲区**。
 2. **版本感知的科研闭环**：v1↔v7 摘要/正文/参考文献三层 diff + Future Work 抽取 + 引用图谱，把「论文会演进」作为一等对象。
-3. **可观测的 Agent 编排**：Planner 产出带参计划，Executor 按计划顺序执行，Critic 在最终回答前复核，并通过 SSE 暴露 trace。
+3. **可观测的多角色 Agent 状态机**：PlannerAgent→ExecutorAgent→WriterAgent→CriticAgent，共享黑板；Critic 失败触发 Writer 修订，最终回答 token 级流式，并通过 SSE 暴露 state/step/token/replace/final。
 4. **可复现的本地评测**：83 条测试、检索消融、校验器基准、Agent 离线任务集，全部不依赖 API key 即可复现（`EVALUATION.md`）。
 
 ## 5 不声称的内容

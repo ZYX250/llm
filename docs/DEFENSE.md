@@ -5,7 +5,7 @@
 ## A. Agent 技术深度（35%）
 
 1. **为什么需要 Planner/Critic 而不是直接 RAG？**
-   直接 RAG 无法解释「为什么选这个工具、答案凭什么可信」。Planner 在执行前产出结构化计划（`GET /agent/plan`），`/agent/chat` 按计划顺序执行工具；Critic 在给出答案前做引用/数值/目标四重校验，Agent 最终回答也过 Critic（fail 自动重答一次）。证据：`planner.py`、`critic.py`、83 条测试。
+   直接 RAG 无法解释「为什么选这个工具、答案凭什么可信」。本作品用多角色 AgentStateMachine：PlannerAgent 产出带参计划，ExecutorAgent 执行工具，WriterAgent 撰写（token 流式），CriticAgent 做引用/数值/目标四重校验并触发重写；状态迁移通过 SSE 暴露。2026-12-18 线上 12 任务实测 12/12、平均初始计划 1.75 步。证据：`planner.py`、`agent.py`、`critic.py`、83 条测试、`eval/agent_eval_report_live.json`。
    边界：Planner 的 LLM 精排路径需 API，离线走规则路径。
 
 2. **Critic 如何避免误杀正常答案？**
@@ -49,7 +49,7 @@
     向量库重建持锁做 embedding 的旧问题已记录；当前单机规模可接受，后续把 embedding 移出锁（诚实说明）。
 
 14. **测试覆盖哪些？**
-    解析/检索/diff/idea/rerank/planner/critic/feedback/graph 九块 83 条，另有 Agent 离线任务评测（12/12）、程序化校验基准（46 条）与 rerank 消融；线上 answer-level 对照与人评待补。
+    解析/检索/diff/idea/rerank/planner/critic/feedback/graph 九块 83 条，另有 Agent 线上 12/12（平均 1.75 步，离线规则 12/12、1.17 步）、程序化校验基准（46 条）与 rerank 消融；线上 answer-level 对照与人评待补。
 
 15. **代码规范？**
     ruff（backend/.ruff.toml）+ 前端待 ESLint；CI 门禁。
@@ -77,7 +77,7 @@
     分页正文 + 中英对照 + 真实标题树目录（PDF outline + `real_page`，无标题树时回退每页概览）+ 字号/跳页 + PDF.js 原版渲染/翻页缩放；引用 `[n]` 跳转、划词翻译、联动滚动均可演示。
 
 22. **流式与思考过程可视化？**
-    QA token 流式；Agent 步骤条 + plan（/agent/plan）+ Critic 校验；Agent 的最终回答目前以最终事件整体返回，token 级流式待补。
+    QA token 流式；Agent 使用 Planner/Executor/Writer/Critic 状态机，SSE 推送 state/step/token/replace，最终回答由 WriterAgent token 级流式；Critic 失败时先清空草稿再重写。
 
 23. **公式怎么显示？**
     已接入 KaTeX（通过 CDN 加载，无网络时 `renderRich` 退化为纯文本）；公式内容仍为行级文本，LaTeX 结构化还原需 MinerU/pix2tex，属于后续工作。
@@ -91,7 +91,7 @@
 ## F. 学术价值与广度（10%）
 
 26. **AI4S 价值在哪？**
-    把「读论文」变成「证据约束的确定性工具」，抗幻觉 + 溯源 + 版本/方向追踪直接服务科研工作流。证据链不只是功能演示：83 条测试、rerank 消融、46 条校验基准、Agent 离线 12/12 均可离线复现（见 `EVALUATION.md`）；同时如实声明没有人工用户研究。
+    把「读论文」变成「证据约束的确定性工具」，抗幻觉 + 溯源 + 版本/方向追踪直接服务科研工作流。证据链不只是功能演示：83 条测试、rerank 消融、46 条校验基准、Agent 线上 12/12（平均 1.75 步）与离线 12/12 均可复现（见 `EVALUATION.md`）；同时如实声明没有人工用户研究。
 
 27. **可推广性？**
     模块化后端 + 统一 paper.json schema + Docker 部署；局限：单机向量库/单用户，跨学科/中文论文独立评测尚未做（现有检索评测为 v7 单篇 12 题）。
@@ -100,7 +100,7 @@
     诚实说明：本作品在 AI 辅助编程下完成，核心架构（解析/编排/校验）由本人设计审查，AI 承担代码生成与初稿；Prompt 策略集中在 GUARD_PROMPT 的 6 条引用/数值约束、planner 的 JSON 计划 schema、verify/critic 的集合与正则判定，并用 83 条测试 + 46 条校验基准反推约束是否落地。
 
 29. **局限性？**
-    见 `EVALUATION.md` §5–6：校验只覆盖引用/数值一致性，不做语义蕴含（带正确引用但结论越界仍会漏检）；混合回答中无引用的数值句会漏检；现有检索评测为单篇 12 题 sparse-only；Agent 线上端到端、回答级基线对照、跨领域/用户研究尚未完成。另：公式 LaTeX/三线表、扫描件英文空格、cross-encoder、反馈排序接入、一键入库未实现或未完成。
+    见 `EVALUATION.md` §5–6：校验只覆盖引用/数值一致性，不做语义蕴含（带正确引用但结论越界仍会漏检）；混合回答中无引用的数值句会漏检；现有检索评测为单篇 12 题 sparse-only；Agent 线上只跑了单次 12 任务（12/12，但只衡量工具/顺序/Critic/答案非空，无重复采样与答案正确性人工判定）；回答级基线对照、跨领域/用户研究尚未完成。另：公式 LaTeX/三线表、扫描件英文空格、cross-encoder、反馈排序接入、一键入库未实现或未完成。
 
 30. **现场兜底？**
     公网挂→本地录屏；解析超时→异步进度+可重试；Agent 答错→展示 Critic trace 比遮掩更得分。

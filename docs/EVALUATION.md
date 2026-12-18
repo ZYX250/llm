@@ -9,7 +9,7 @@
 |---|---|---|---|
 | RQ1 | 检索阶段加入重排（rerank）是否改善排序质量？ | `eval/run_eval.py` 的「不重排 / 重排」对照 | ✅ 离线完成 |
 | RQ2 | 程序化校验能否识别引用/数值错误，同时避免误杀正常答案？ | `eval/critic_eval.py`，46 条人工构造样例 + 2 条已知盲区 | ✅ 离线完成 |
-| RQ3 | Planner 的计划是否真正决定 Agent 工具执行顺序？ | `tests/test_agent.py` + `eval/agent_eval.py` | ✅ 离线完成；线上待补 |
+| RQ3 | 多角色状态机的计划是否决定 Agent 工具执行，Critic 反馈能否驱动修订？ | `tests/test_agent.py` + `eval/agent_eval.py`（离线与线上） | ✅ 离线 + 线上完成 |
 | RQ4 | 版本 diff 与 Future Work 抽取能否支撑「论文演进」分析？ | v1↔v7 案例 + 541 页长书/扫描件解析证据 | ✅ 案例级完成 |
 
 当前论文级证据的边界：**没有做人工用户研究，也没有完成「普通 RAG vs Guard Prompt vs Guard+程序校验」的回答级对照实验**。这两项在 §6 明确列为后续工作，不用离线数字替代。
@@ -32,7 +32,7 @@
 
 - 检索评测：离线 sparse 检索；本次运行中 dense 向量不可用，脚本打印「检索降级为纯 sparse」。重排使用离线关键词重排（`RERANK_MODEL` 为空），无 API key 依赖。
 - 校验评测：离线执行 `verify.verify_answer` 与 `critic.critique`，不调用 LLM。
-- Agent 评测：默认离线规则规划；`--live` 才会调用 LLM 并走真实工具。本次报告**只包含离线结果**。
+- Agent 评测：默认离线规则规划（CI）；`--live` 调用真实 API，经 AgentStateMachine（Planner→Executor→Writer→Critic）执行。本次已运行 live，结果在 `eval/agent_eval_report_live.json`。
 - 线上回答级对照：未运行，原因与后续计划见 §6。
 
 ### 3.2 指标定义
@@ -52,8 +52,10 @@
 **Agent**：
 
 - 一次任务成功 = 期望工具全部出现且顺序正确（子序列匹配）+ 每个 step 的 `params.query` 非空；
+- 线上成功还要求 Critic 非 fail 且答案非空；
 - 多步任务 = 期望工具数 > 1；
-- 离线成功只说明「规则规划器 + 计划执行」的规划/顺序层面，不代表线上回答质量。
+- 「平均计划步数」取初始计划步数；线上由 PlannerAgent（LLM，必要时规则兜底）产生。
+- 离线成功只说明「规则规划器 + 计划执行」的规划/顺序层面；线上成功说明工具选择/顺序和 Critic，不代表答案正确性。
 
 ## 4 结果
 
@@ -77,7 +79,7 @@
 | verify | 1.0000 | 1.0000 / 1.0000 / 1.0000 | 1.0000 / 1.0000 / 1.0000 |
 | verify + Critic | 1.0000 | 1.0000 / 1.0000 / 1.0000 | 1.0000 / 1.0000 / 1.0000 |
 
-46 条样例的标签分布：verify 为 pass 18 / warn 6 / fail 22，Critic 为 pass 16 / warn 8 / fail 22；覆盖 citation_out_of_range（8）、fabricated_number（9）、misplaced_number（6）、uncited_numeric（5）、insufficient_evidence（4）、year/page/list 豁免、数值等价写法，以及 2 条 Critic 特有的无引用断言/目标覆盖样例。
+46 条样例的标签分布：verify 为 pass 18 / warn 6 / fail 22，Critic 为 pass 16 / warn 8 / fail 22；覆盖 citation_out_of_range（8）、fabricated_number（9）、misplaced_number（6）、uncited_numeric（5）、insufficient_evidence（4）、year/page/list 豁免、数值等价写法，以及 2 条 Critic 特有的无引用断言/目标覆盖样例。Markdown 小节编号豁免由 `test_verify.py` 覆盖。
 
 **已知盲区（不计入主指标，单独运行并如实列出）**：
 
@@ -90,18 +92,18 @@
 
 复现：`cd backend && python eval/critic_eval.py`（产出 `eval/critic_eval_report.json`）。
 
-### 4.3 RQ3：Agent 计划与执行（离线）
+### 4.3 RQ3：多角色 Agent 任务评测（离线规则 + 线上 LLM）
 
-| 指标 | 值 |
-|---|---:|
-| 任务数 | 12 |
-| 成功数 | 12 |
-| 任务成功率 | 1.0000 |
-| 多步任务数 | 2 |
-| 多步成功率 | 1.0000 |
-| 平均计划步数 | 1.17 |
+| 指标 | 离线规则（CI） | 线上 LLM（本次运行） |
+|---|---:|---:|
+| 任务数 | 12 | 12 |
+| 成功数 | 12 | 12 |
+| 任务成功率 | 1.0000 | 1.0000 |
+| 多步任务数 | 2 | 2 |
+| 多步成功率 | 1.0000 | 1.0000 |
+| 平均计划步数 | 1.17 | **1.75** |
 
-说明：这是**离线规则规划器**的结果，任务集按规则可判定的意图构造，不能代替 LLM 规划或线上端到端评测。`python eval/agent_eval.py --live` 可跑真实 Planner→工具→Critic 链路（需要 `.env` API key 和已入库论文）；本次未运行，因此没有线上数字。
+说明：线上评测让 AgentStateMachine 的 PlannerAgent 真正规划（有 API Key 时走 LLM），再按 `planner → executor → writer → critic` 执行；12 条任务的 `plan_source` 均为 `llm`，Critic 结果为 9 个 pass、3 个 warn、0 个 fail。线上平均初始计划步数 1.75（离线规则 1.17），表明 LLM 在复杂请求上确实给出了多步计划（例如 4 步），并非把规则序列固定为 1 步。但这是一次 12 任务的小样本运行，失败/波动未做重复采样；任务成功只衡量工具选择/顺序和 Critic，不等价于答案正确性。复现：`python eval/agent_eval.py --live`（需要 `.env` API key 和已入库论文；产出 `eval/agent_eval_report_live.json`）；离线 CI 入口仍为 `python eval/agent_eval.py`（产出 `eval/agent_eval_report.json`）。
 
 ### 4.4 测试与工程证据
 
@@ -116,24 +118,24 @@
 2. **检索引擎**：离线结果是 sparse-only；dense 缺失时脚本明确降级；关键词重排对同义词/跨语言不敏感。
 3. **任务规模**：12 条 QA、12 条 Agent 任务、46 条校验样例，样本小，没有置信区间、重复采样或显著性检验。
 4. **领域/语言**：检索 QA 为单篇英文论文，缺少跨学科和中文论文的独立评测；不能声称「任意学科」都达到同样指标。
-5. **Agent**：未报告线上 LLM 的规划/工具/回答成功率；Critic 对 Agent 回答的校验也只在端到端脚本中可选运行（`--live`）。
+5. **Agent**：线上 12 任务已运行，但只有一次、固定任务集，未重复采样；成功标准是工具选择/顺序 + Critic 非 fail + 答案非空，不衡量答案正确性；Critic 有 3 个 warn，语义正确性仍未判定。
 6. **解析**：扫描件 OCR 仍会有英文空格缺失；公式/复杂表格的 LaTeX/结构化还原有限；这些会影响下游检索/图谱，需要在论文处理流程中人工复核。
 7. **基准性质**：46 条校验样例是按当前策略人工构造的实现一致性测试，存在「按策略写样例」的构造效度风险；真实模型输出的分布、误杀率与跨模型稳健性仍需独立标注集验证。
 
 ## 6 效度威胁（Threats to Validity）
 
 - **构念效度**：用「引用/数值一致」近似「回答可信」是不完整的；语义正确性与答案完整性未被自动指标覆盖。
-- **内部效度**：检索指标来自单一 v7 文档、单一 QA 集；校验指标依赖人工标签与当前策略；Agent 离线评测依赖规则规划器。
+- **内部效度**：检索指标来自单一 v7 文档、单一 QA 集；校验指标依赖人工标签与当前策略；离线 Agent 评测依赖规则规划器，线上 Agent 为单模型单次运行。
 - **外部效度**：缺少跨领域、跨语言、多用户样本；OCR 扫描件、541 页书只作为系统稳定性案例，不作为统计结论。
 - **结论效度**：N 小、无统计检验；rerank 的提升可能来自关键词重排对该 QA 集的偏置，需要更大数据集复核。
 
 因此本文的可引用结论限定为：
-> 在单篇论文的 12 条检索问题上，离线关键词重排提高了排序质量（MRR 0.7736→0.8819）；程序化校验在 46 条人工样例上按既定策略达到 100% 状态一致，但存在两类明确盲区；Agent 的离线规划在 12 个任务上 12/12 成功。
+> 在单篇论文的 12 条检索问题上，离线关键词重排提高了排序质量（MRR 0.7736→0.8819）；程序化校验在 46 条人工样例上按既定策略达到 100% 状态一致，但存在两类明确盲区；多角色 Agent 在 12 个任务上线上 12/12 成功（初始计划平均 1.75 步，离线规则为 1.17 步），但未验证答案语义正确性。
 
 ## 7 后续实验（优先级）
 
 1. **回答级三组对照**（最高优先）：同一批问题分别跑「普通 RAG / 只加 Guard Prompt / Guard+verify」，用 qwen-plus 生成，人工或双人标注核对引用与数值，报告幻觉率、拒答率、引用有效率。建议至少 20 题 × 3 条件 × 3 次采样，并报告均值/方差。
-2. **线上 Agent 评测**：`python eval/agent_eval.py --live`，把工具成功率、Critic pass 率、答案非空率写入报告；与离线结果分开呈现。
+2. **线上 Agent 重复评测与答案判定**：在已运行的 12 任务上重复采样、报告均值/方差，并增加人工正确性判定；当前 success 只覆盖工具/顺序/Critic/非空，不覆盖答案语义正确性。
 3. **跨领域/中文样本**：补 2–3 篇非 CS 或中文论文，重复 RQ1/RQ2/RQ3。
 4. **语义校验**：接入 NLI/LLM judge，针对 4.2 的两个盲区做消融；在没做之前，不宣称语义级防幻觉。
 5. **用户研究**：5–10 位研究生，10 个问题，比较通用 RAG 与本系统，收集 trust / traceability / usefulness 评分与开放反馈。
@@ -152,7 +154,7 @@ cd backend
 ## 9 相关文件
 
 - 数据集：`backend/eval/qa_set.json`、`critic_cases.json`、`agent_tasks.json`
-- 报告：`backend/eval/eval_report.json`、`critic_eval_report.json`、`agent_eval_report.json`
+- 报告：`backend/eval/eval_report.json`、`critic_eval_report.json`、`agent_eval_report.json`（离线）、`agent_eval_report_live.json`（线上 12/12、平均 1.75 步）
 - 解析/OCR 证据：`baseline/ocr_check.json`
 - 相关工作定位：`docs/RELATED_WORK.md`
 - 测试清单：`VERIFY.md`；答辩口径：`docs/DEFENSE.md`

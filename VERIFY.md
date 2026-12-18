@@ -12,14 +12,15 @@ cd backend
 
 注：测试优先读取仓库 `pdf/` 下的官方测试集，缺失时才回退 `backend/papers`；因此 GitHub CI 中也能完整跑通 83 条。
 
-## 1.1 Agent 任务成功率评测（离线）
+## 1.1 Agent 任务评测（离线 + 线上）
 
 ```cmd
 cd backend
 .venv\Scripts\python.exe eval\agent_eval.py
 ```
-预期：`task_success_rate: 1.0`（12/12，离线规则规划；多步任务 2/2）。<br>
-线上全链路（需要 `.env` API Key 与已入库论文）：`python eval/agent_eval.py --live`。
+预期：离线规则规划 `task_success_rate: 1.0`（12/12；多步任务 2/2；平均初始计划 1.17 步）。<br>
+线上全链路（需要 `.env` API Key 与已入库论文）：`python eval\agent_eval.py --live`。<br>
+2026-12-18 线上实测：12/12、多步 2/2、平均初始计划 **1.75 步**，Critic 9 pass / 3 warn / 0 fail；报告 `eval/agent_eval_report_live.json`。
 
 ## 2. 前端脚本语法（可选）
 

@@ -61,6 +61,9 @@ def test_number_in_other_chunk_warns():
 def test_page_and_year_are_exempt():
     v = verify.verify_answer("第 3 页的 2017 年论文 [1] 提出了 6 层结构。", HITS)
     assert v["status"] == "pass"
+    # Markdown 小节编号不算数据；正文里的 6 仍必须在片段中
+    v2 = verify.verify_answer("- **2.1 模型结构**\n- 使用 6 层结构 [1]。", HITS)
+    assert v2["status"] == "pass"
 
 
 def test_declared_insufficiency_is_not_hallucination():

@@ -1,8 +1,16 @@
 # 科研助手 Agent 应用系统 · 技术文档
 
 **参赛作品**：科研助手 Agent 应用系统
+
+**参赛者**：赵羽翔
+
+**单位**：马鞍山学院 · 大数据与人工智能学院
+
 **技术栈**：Vue3 + FastAPI + 通义千问（qwen-plus / text-embedding-v3）
-**版本**：v2（90 分档改造后）
+
+**代码仓库**：github.com/ZYX250/llm
+
+**版本**：v3（2026-12-18；多角色 Agent 状态机 + 线上评测版）
 
 ---
 
@@ -34,10 +42,11 @@
 
 | 指标 | 数值 |
 |---|---|
-| 后端模块 | 15 个（parser / layout / vectorstore / rerank / planner / critic / agent / verify / diff / future_work / graph / feedback / arxiv / viz / llm） |
+| 后端模块 | 16 个（main + parser / layout / vectorstore / rerank / planner / critic / agent / verify / diff / future_work / graph / feedback / arxiv / viz / llm） |
 | 测试 | 83 条 pytest，全部离线可复现 |
-| 端点 | 33 个 |
-| 部署 | Docker compose 一键 + CI（ruff + pytest + build） |
+| 端点 | 38 个 |
+| 评测 | 检索消融 + 46 条校验基准 + Agent 线上 12/12（平均 1.75 步） |
+| 部署 | Docker compose 一键 + CI（ruff + pytest + 离线评测 + build） |
 
 ---
 
@@ -61,7 +70,7 @@
 FastAPI 后端
   ├─ pdf_parser（多模态解析） ── pdf_layout（双栏阅读顺序）
   ├─ vectorstore（TF-IDF+Dense+RRF） ── rerank（重排）
-  ├─ planner → agent(按计划执行，ReAct 兜底) → critic（编排 + 校验）
+  ├─ planner → agent(多角色状态机) → critic（编排 + 校验）
   ├─ diff_engine / future_work / graph_engine / feedback
   └─ llm（统一封装） / arxiv_engine / viz_engine / verify
 外部：DashScope API、arXiv API、本地 papers/ 目录（paper.json + vectors.npy）
@@ -91,9 +100,9 @@ FastAPI 后端
 
 TF-IDF（0.4）+ Dense（0.6）→ RRF 定序（排序键与分数解耦，避免 RRF 分数量级击穿阈值）→ `rerank.py` 重排（离线关键词兜底，预留 cross-encoder）。离线 v7 12 题消融：无重排 MRR 0.7736 / nDCG@5 0.7873 → 关键词重排 0.8819 / 0.8275；dense 缺失时降级为 sparse，cross-encoder 仍为后续。
 
-### 4.4 Agent：Planner → Executor → Critic
+### 4.4 Agent：多角色状态机（Planner → Executor → Writer → Critic）
 
-`planner.py` 执行前拆有序多步计划（含参数）→ `agent.py` 按计划顺序执行（SSE 推送 trace；无 plan 时 ReAct 兜底）→ `critic.py` 校验最终回答（fail 自动重答一次）。三段可观测，答辩可现场展开。相关工作与定位见 `docs/RELATED_WORK.md`。
+`planner.py` 的 PlannerAgent 产出带参计划 → `agent.py` 的 ExecutorAgent 按顺序执行工具并写入共享黑板 → WriterAgent 基于带编号观察撰写（`stream=True` 时 token 级流式）→ CriticAgent 校验最终回答并在 fail 时触发 Writer 修订（最多一次，仍 fail 拒答）。SSE 事件为 `state/step/token/replace/final`；2026-12-18 线上 12 任务实测 12/12、平均初始计划 1.75 步（Critic 9 pass/3 warn/0 fail），证据 `eval/agent_eval_report_live.json`。相关工作与定位见 `docs/RELATED_WORK.md`。
 
 ---
 
@@ -129,7 +138,7 @@ arXiv 检索 + GitHub 可复现标记 + 点赞/踩（feedback.jsonl 持久化）
 
 ### 6.1 测试
 
-83 条 pytest：解析质量 8 + diff 4 + future_work 4 + rerank 4 + planner 7 + critic 5 + feedback 3 + graph_evidence 3 + endpoints 12 + 原有 24 + agent 3 + reviewer 6。检索评测 recall@5=1.0、MRR=0.8819、nDCG@5=0.8275；校验基准 46 条、Agent 离线 12/12；协议与局限见 `docs/EVALUATION.md`，相关工作见 `docs/RELATED_WORK.md`。
+83 条 pytest：解析质量 8 + diff 4 + future_work 4 + rerank 4 + planner 7 + critic 5 + feedback 3 + graph_evidence 3 + endpoints 12 + 原有 24 + agent 3 + reviewer 6。检索评测 recall@5=1.0、MRR=0.8819、nDCG@5=0.8275；校验基准 46 条；Agent 线上 12/12（平均 1.75 步）与离线 12/12（1.17 步）；协议与局限见 `docs/EVALUATION.md`，相关工作见 `docs/RELATED_WORK.md`。
 
 ### 6.2 部署
 
@@ -153,7 +162,7 @@ Docker compose（backend + frontend/nginx，SSE 关缓冲，数据卷持久化�
 
 ### 7.2 应用创新点
 
-证据约束闭环、演示即验证（v1/v7 diff / Future Work / 编造数值拒答）、离线可复现评测（83 测试 + recall/nDCG + 46 条校验基准 + Agent 离线 12/12）、双通道交付（本地 + Docker + CI）。
+证据约束闭环、演示即验证（v1/v7 diff / Future Work / 编造数值拒答）、可复现评测（83 测试 + recall/nDCG + 46 条校验基准 + Agent 线上 12/12/平均 1.75 步）、双通道交付（本地 + Docker + CI）。
 
 ---
 
@@ -170,11 +179,11 @@ Docker compose（backend + frontend/nginx，SSE 关缓冲，数据卷持久化�
 - PDF.js 原版渲染与 KaTeX（CDN）已集成；PDF 画布层文本选择、公式可选中为后续增强。
 - 程序化校验只覆盖引用/数值一致性，不做语义蕴含；46 条基准中混合回答未引用数值、语义越界两类盲区会漏检。
 - 「谁解决/仍开放」自动判定未完成（已有 arXiv 候选检索）；反馈落盘但未接入排序；一键入库未实现；单机内存向量库、单用户会话。
-- 评测规模有限：检索为单篇 12 题 sparse-only，Agent 线上回答与用户研究尚未做。
+- 评测规模有限：检索为单篇 12 题 sparse-only；Agent 线上为单次 12 任务，只衡量工具/顺序/Critic/非空，无重复采样与答案正确性人工判定；用户研究尚未做。
 
 ### 8.3 未来展望
 
-接入 cross-encoder 精排、结构化公式识别与三线表还原、Semantic Scholar/OpenAlex 学术图谱、多用户与任务队列；评测方面补充线上 Agent 端到端、普通 RAG / Guard / Guard+verify 的回答级对照、语义蕴含校验与用户研究。
+接入 cross-encoder 精排、结构化公式识别与三线表还原、Semantic Scholar/OpenAlex 学术图谱、多用户与任务队列；评测方面补充重复线上 Agent 采样与答案正确性判定、普通 RAG / Guard / Guard+verify 的回答级对照、语义蕴含校验与用户研究。
 
 ---
 

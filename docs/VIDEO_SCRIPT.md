@@ -10,9 +10,9 @@
 | 2:00–2:40 | 上传 v1 → 版本 diff 页 | BLEU 41.0→41.8、参考文献 36→40（新增 6 删除 2）、keep/overwrite 策略 | 创新 8% |
 | 2:40–3:30 | Future Work 页 | 从 Conclusion 抽出 2 条 idea（扩展到其他模态 / 受限注意力），可追溯来源段落 | 创新 10% |
 | 3:30–4:20 | 引用图谱 | 版本边（v1↔v7）+ 节点元数据 + 边 evidence + PageRank 基石 | 创新 10% |
-| 4:20–5:00 | Agent 对话：输入「对比 BERT 与 Transformer」 | /agent/plan 先出计划（rag_qa→graph_review）→ 按计划顺序执行工具与步骤条 → Critic 校验（fail 自动重答一次） | Agent 编排 9% |
+| 4:20–5:00 | Agent 对话：输入「对比 BERT 与 Transformer」 | 多角色状态机 Planner→Executor→Writer→Critic（state 事件）；Writer 回答 token 流式；Critic 失败重写；线上评测 12/12、平均初始计划 1.75 步 | Agent 编排 9% |
 | 5:00–5:30 | 抗幻觉演示 | 问一个论文里不存在的数值 → Critic 判 fail → 拒答并给原因；再问存在的数值 → 正常回答 | 抗幻觉 8% |
-| 5:30–6:00 | 检索评测 + Docker | recall@5=1.0；rerank 消融 MRR 0.7736→0.8819、nDCG@5 0.7873→0.8275；46 条校验基准；docker compose up + CI 83 测试 | 工程 10% |
+| 5:30–6:00 | 检索/Agent 评测 + Docker | recall@5=1.0；rerank 消融 MRR 0.7736→0.8819、nDCG@5 0.7873→0.8275；46 条校验基准；Agent 线上 12/12（1.75 步）；docker compose up + CI 83 测试 | 工程 10% |
 | 6:00–6:40 | 公网地址 + 复现方式 | 在线演示地址、评审账号、README 复现步骤、技术文档索引 | 价值/实用 |
 | 6:40–7:00 | 局限与展望 | 校验只做引用/数值一致性（语义蕴含未做）、单篇 12 题小样本、公式/三线表、cross-encoder、用户研究为后续 | 学术价值 |
 
@@ -21,7 +21,7 @@
 - [ ] 分辨率 1080p、静音系统通知、关闭无关弹窗
 - [ ] 提前预热后端（首次 LLM 调用较慢）
 - [ ] 准备兜底录屏（公网不可用时的本地版）
-- [ ] 所有出现的数字能当场在 `eval/eval_report.json`、`eval/critic_eval_report.json`、`eval/agent_eval_report.json`、`docs/EVALUATION.md`、`docs/TECHNICAL.md` 找到出处
+- [ ] 所有出现的数字能当场在 `eval/eval_report.json`、`eval/critic_eval_report.json`、`eval/agent_eval_report_live.json`、`docs/EVALUATION.md`、`docs/TECHNICAL.md` 找到出处
 - [ ] 口播每段不超过 2 句，屏幕操作与口播同步
 
 ## 3 个 30 秒「惊艳点」（可单独截取）

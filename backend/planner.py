@@ -79,6 +79,13 @@ def _llm_steps(query):
         "把用户需求拆成有序工具步骤，只输出 JSON。可用工具："
         + ", ".join(t["name"] for t in TOOL_SPECS)
         + f"\n用户需求：{query}\n"
+        + "规划规则：\n"
+        + "1) 只选完成需求必需的工具，避免堆叠无关步骤；\n"
+        + "2) 同一工具不要重复；\n"
+        + "3) 对比/继承/区别/异同：必须同时包含 rag_qa 与 graph_review；\n"
+        + "4) 检索/推荐/追踪 → arxiv_search；翻译/阅读 → read_translate；"
+          "版本/重复 → dedup；图谱/综述/未来方向 → graph_review；"
+          "写作/框架/拓扑/可视化 → writing_copilot；论文内容问答 → rag_qa；\n"
         + '输出格式：{"steps":[{"tool":"rag_qa","params":{"query":"..."}}]}\n输出：'
     )
     raw = llm.chat([{"role": "user", "content": prompt}], temperature=0, json_mode=True)
@@ -86,6 +93,7 @@ def _llm_steps(query):
     steps = obj.get("steps", []) if isinstance(obj, dict) else []
     valid = [t["name"] for t in TOOL_SPECS]
     out = []
+    seen = set()
     for s in steps:
         if not isinstance(s, dict) or s.get("tool") not in valid:
             continue
@@ -93,6 +101,10 @@ def _llm_steps(query):
         # 契约兜底：LLM 有时漏掉 params/query，下游执行器需要它
         if not params.get("query"):
             params["query"] = query
+        key = (s["tool"], params["query"])
+        if key in seen:
+            continue
+        seen.add(key)
         desc = next((t["desc"] for t in TOOL_SPECS if t["name"] == s["tool"]), "")
         out.append({"id": "step-%d" % (len(out) + 1), "tool": s["tool"],
                     "params": params, "why": s.get("why") or ("LLM 规划：" + desc)})

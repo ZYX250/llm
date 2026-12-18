@@ -19,6 +19,7 @@ import planner  # noqa: E402
 
 TASKS_PATH = os.path.join(HERE, "agent_tasks.json")
 REPORT_PATH = os.path.join(HERE, "agent_eval_report.json")
+REPORT_PATH_LIVE = os.path.join(HERE, "agent_eval_report_live.json")
 
 
 def _is_subsequence(expected, planned):
@@ -49,7 +50,8 @@ def run_offline(tasks):
         planned = [s.get("tool") for s in plan.get("steps") or []]
         params_ok = all((s.get("params") or {}).get("query") for s in plan.get("steps") or [])
         rows.append(_row(t["query"], t["expect_tools"], planned, params_ok,
-                         {"source": plan.get("source", "")}))
+                         {"source": plan.get("source", ""),
+                          "plan_step_count": len(plan.get("steps") or [])}))
     return rows
 
 
@@ -63,14 +65,18 @@ def run_live(tasks):
         main._restore_vectors()
     rows = []
     for t in tasks:
-        plan = planner.make_plan(t["query"])
         try:
-            steps, result = agent.run_plan(t["query"], run_tool=main._run_tool, plan=plan)
+            # plan=None：让 AgentStateMachine 的 PlannerAgent 真正规划（有 API Key 时走 LLM）
+            steps, result = agent.run_plan(t["query"], run_tool=main._run_tool, plan=None)
             planned = [s.get("tool") for s in steps]
-            params_ok = all((s.get("params") or {}).get("query") for s in plan.get("steps") or [])
+            initial = result.get("planned_steps") or []
+            params_ok = all((s.get("params") or {}).get("query") for s in initial)
             crit = result.get("critic") or {}
             r = _row(t["query"], t["expect_tools"], planned, params_ok,
-                     {"critic_status": crit.get("status", ""), "error": result.get("error", "")})
+                     {"critic_status": crit.get("status", ""), "error": result.get("error", ""),
+                      "plan_source": result.get("plan_source", ""),
+                      "plan_step_count": len(initial),
+                      "initial_tools": [s.get("tool") for s in initial]})
             r["success"] = r["success"] and crit.get("status") != "fail" and bool(result.get("answer")) \
                 and not result.get("error")
             rows.append(r)
@@ -92,10 +98,11 @@ def summarize(rows, mode):
         "multi_step_success_rate": round(
             sum(1 for r in multi if r.get("success")) / (len(multi) or 1), 4),
         "avg_planned_steps": round(
-            sum(len(r.get("planned_tools", [])) for r in rows) / n, 2),
+            sum(r.get("plan_step_count", len(r.get("planned_tools", []))) for r in rows) / n, 2),
         "note": ("离线：只验证规则规划器的工具选择与顺序，不代表线上回答质量。"
                  if mode == "offline-rule"
-                 else "线上：跑 Planner→工具→Critic，要求工具召回/顺序、Critic 非 fail、答案非空。"),
+                 else "线上：跑 AgentStateMachine（PlannerAgent→ExecutorAgent→WriterAgent→CriticAgent）；"
+                      "要求工具召回/顺序、Critic 非 fail、答案非空；avg_planned_steps 取初始计划步数。"),
         "rows": rows,
     }
     return report
@@ -106,7 +113,8 @@ def main():
     tasks = json.load(open(TASKS_PATH, encoding="utf-8"))
     rows = run_live(tasks) if live else run_offline(tasks)
     report = summarize(rows, "live" if live else "offline-rule")
-    with open(REPORT_PATH, "w", encoding="utf-8") as f:
+    report_path = REPORT_PATH_LIVE if live else REPORT_PATH
+    with open(report_path, "w", encoding="utf-8") as f:
         json.dump(report, f, ensure_ascii=False, indent=2)
     print(json.dumps({k: v for k, v in report.items() if k != "rows"},
                      ensure_ascii=False, indent=2))
