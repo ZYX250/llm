@@ -302,7 +302,7 @@
           <div class="qa-fb">
             <button class="fb-btn" :class="{active: qaFeedback==='up'}" @click="rateQA(1)">👍 有帮助</button>
             <button class="fb-btn" :class="{active: qaFeedback==='down'}" @click="rateQA(-1)">👎 需改进</button>
-            <span class="fb-done" v-if="qaFeedback">已反馈，用于优化检索排序</span>
+            <span class="fb-done" v-if="qaFeedback">已反馈，感谢！</span>
           </div>
           <div v-if="qaSources.length" class="sources">
             <div class="src-title">📌 原文溯源锚点（{{ qaSources.length }}）</div>
@@ -364,7 +364,7 @@
           <div class="paper-info-bar">
             <div class="pi-left">
               <div class="pi-title">{{ readData.title || readPaper }}</div>
-              <div class="pi-meta">{{ readData.total_pages }} 页 · 每页概览 · 当前第 {{ readPage }} 页</div>
+              <div class="pi-meta">{{ readData.total_pages }} 页 · 标题树目录 · 当前第 {{ readPage }} 页</div>
             </div>
             <div class="pi-tools">
               <span class="font-ctl" title="正文字号">

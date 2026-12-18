@@ -18,6 +18,12 @@ jobs:
         run: cd backend && ruff check .
       - name: Unit tests (pytest)
         run: cd backend && python -m pytest tests -q
+      - name: Offline evaluations (retrieval / verifier / agent planning)
+        run: |
+          cd backend
+          python eval/run_eval.py
+          python eval/critic_eval.py
+          python eval/agent_eval.py
 
   frontend:
     runs-on: ubuntu-latest

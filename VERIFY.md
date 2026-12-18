@@ -44,7 +44,15 @@ npm run build
 cd backend
 .venv\Scripts\python.exe eval\run_eval.py
 ```
-预期：`recall@5=1.0`、`recall@10=1.0`、`mrr≈0.88`、`nDCG@5≈0.83`，产出 `eval/eval_report.json`。
+预期：`recall@5=1.0`、`recall@10=1.0`；无重排 `MRR 0.7736 / nDCG@5 0.7873`，关键词重排 `MRR 0.8819 / nDCG@5 0.8275`；产出 `eval/eval_report.json`（含 `without_rerank` / `with_rerank` / `delta`）。dense 不可用时脚本会打印降级为纯 sparse。
+
+## 4.1 程序化校验基准（可选）
+
+```cmd
+cd backend
+.venv\Scripts\python.exe eval\critic_eval.py
+```
+预期：`n_cases=46`，verify 与 Critic 的 `status_accuracy=1.0`、fail/warn P/R/F1 均 1.0；`known_limitations` 2 条探针为 pass（直观期望 fail），详见 `docs/EVALUATION.md` §4.2。产出 `eval/critic_eval_report.json`。
 
 ## 5. 一键启动（联调）
 

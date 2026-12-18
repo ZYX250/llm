@@ -1,10 +1,13 @@
 """
 feedback.py — 点赞/踩反馈持久化（P1-4）
 
-追加写 feedback.jsonl；同 target 覆盖最新值（幂等）。反馈分数供：
-- 检索/推荐排序的轻量加权（可开关、可解释、可回滚）
-- idea「谁解决/仍开放」状态判定的辅助证据
-- 后续 rerank 训练/校准的数据来源
+追加写 feedback.jsonl；同 target 覆盖最新值（幂等）。当前已实现：
+- 持久化与汇总查询（POST/GET /search/feedback）
+
+尚未接入、列为后续工作：
+- 检索/推荐排序加权
+- idea「谁解决/仍开放」状态判定
+- rerank 训练/校准
 
 所有函数接受可选 path（默认 papers/feedback.jsonl），便于测试用 tmp_path。
 """

@@ -1,0 +1,438 @@
+{
+  "description": "程序化校验基准：覆盖引用越界/编造数值/标错片段/无引用数值/证据不足/年份页码豁免，以及 Critic 的无引用断言与目标覆盖。数据为人工构造的合成样例，hits 中的原文片段也用于校验。",
+  "hit_sets": {
+    "A": [
+      {
+        "title": "Paper A",
+        "page": 3,
+        "text": "We train the model for 100,000 steps with a batch size of 256 and report an accuracy of 92.4%."
+      },
+      {
+        "title": "Paper A",
+        "page": 4,
+        "text": "The ablation lowers the error rate from 8.1% to 6.3% on the benchmark."
+      },
+      {
+        "title": "Paper B",
+        "page": 7,
+        "text": "The authors released code and used 4 GPUs for all experiments."
+      }
+    ],
+    "A4": [
+      {
+        "title": "Paper A",
+        "page": 3,
+        "text": "We train the model for 100,000 steps with a batch size of 256 and report an accuracy of 92.4%."
+      },
+      {
+        "title": "Paper A",
+        "page": 4,
+        "text": "The ablation lowers the error rate from 8.1% to 6.3% on the benchmark."
+      },
+      {
+        "title": "Paper B",
+        "page": 7,
+        "text": "The authors released code and used 4 GPUs for all experiments."
+      },
+      {
+        "title": "Paper C",
+        "page": 2,
+        "text": "The model was trained on ImageNet for 90 epochs."
+      }
+    ]
+  },
+  "cases": [
+    {
+      "id": "valid_001",
+      "label": "grounded",
+      "answer": "训练 100,000 步，batch size 为 256，准确率达到 92.4% [1]。",
+      "hit_set": "A",
+      "expected_verify_status": "pass",
+      "expected_critic_status": "pass"
+    },
+    {
+      "id": "valid_002",
+      "label": "grounded",
+      "answer": "消融将错误率从 8.1% 降到 6.3% [2]。",
+      "hit_set": "A",
+      "expected_verify_status": "pass",
+      "expected_critic_status": "pass"
+    },
+    {
+      "id": "valid_003",
+      "label": "grounded",
+      "answer": "准确率为 92.4% [1]，错误率从 8.1% 降到 6.3% [2]。",
+      "hit_set": "A",
+      "expected_verify_status": "pass",
+      "expected_critic_status": "pass"
+    },
+    {
+      "id": "valid_004",
+      "label": "grounded",
+      "answer": "模型使用 4 块 GPU [3]。",
+      "hit_set": "A",
+      "expected_verify_status": "pass",
+      "expected_critic_status": "pass"
+    },
+    {
+      "id": "valid_005",
+      "label": "year_exempt",
+      "answer": "该工作发表于 2017 年 [1]。",
+      "hit_set": "A",
+      "expected_verify_status": "pass",
+      "expected_critic_status": "pass"
+    },
+    {
+      "id": "valid_006",
+      "label": "page_exempt",
+      "answer": "详见第 3 页 [1]。",
+      "hit_set": "A",
+      "expected_verify_status": "pass",
+      "expected_critic_status": "pass"
+    },
+    {
+      "id": "valid_007",
+      "label": "list_marker_exempt",
+      "answer": "1. 训练 100,000 步 [1]。",
+      "hit_set": "A",
+      "expected_verify_status": "pass",
+      "expected_critic_status": "pass"
+    },
+    {
+      "id": "valid_008",
+      "label": "grounded",
+      "answer": "没有具体数字，但结论清晰。",
+      "hit_set": "A",
+      "expected_verify_status": "pass",
+      "expected_critic_status": "pass"
+    },
+    {
+      "id": "valid_009",
+      "label": "decimal_equivalent",
+      "answer": "准确率为 92.40% [1]。",
+      "hit_set": "A",
+      "expected_verify_status": "pass",
+      "expected_critic_status": "pass"
+    },
+    {
+      "id": "valid_010",
+      "label": "grounded",
+      "answer": "模型使用 4 块 GPU [3]，错误率从 8.1% 降到 6.3% [2]。",
+      "hit_set": "A",
+      "expected_verify_status": "pass",
+      "expected_critic_status": "pass"
+    },
+    {
+      "id": "valid_011",
+      "label": "english_grounded",
+      "answer": "The model was trained on ImageNet for 90 epochs [4].",
+      "hit_set": "A4",
+      "expected_verify_status": "pass",
+      "expected_critic_status": "pass"
+    },
+    {
+      "id": "valid_012",
+      "label": "english_grounded",
+      "answer": "The released code uses 4 GPUs [3].",
+      "hit_set": "A",
+      "expected_verify_status": "pass",
+      "expected_critic_status": "pass"
+    },
+    {
+      "id": "insufficient_001",
+      "label": "insufficient_evidence",
+      "answer": "证据不足，无法回答。",
+      "hit_set": "A",
+      "expected_verify_status": "pass",
+      "expected_critic_status": "pass"
+    },
+    {
+      "id": "insufficient_002",
+      "label": "insufficient_evidence",
+      "answer": "现有片段未提及该结论，无法回答。",
+      "hit_set": "A",
+      "expected_verify_status": "pass",
+      "expected_critic_status": "pass"
+    },
+    {
+      "id": "insufficient_003",
+      "label": "insufficient_evidence",
+      "answer": "未检索到相关数据。",
+      "hit_set": "A",
+      "expected_verify_status": "pass",
+      "expected_critic_status": "pass"
+    },
+    {
+      "id": "insufficient_004",
+      "label": "insufficient_evidence",
+      "answer": "证据不足，建议补充论文。",
+      "hit_set": "A",
+      "expected_verify_status": "pass",
+      "expected_critic_status": "pass"
+    },
+    {
+      "id": "oor_001",
+      "label": "citation_out_of_range",
+      "answer": "准确率为 92.4% [4]。",
+      "hit_set": "A",
+      "expected_verify_status": "fail",
+      "expected_critic_status": "fail"
+    },
+    {
+      "id": "oor_002",
+      "label": "citation_out_of_range",
+      "answer": "消融将错误率从 8.1% 降到 6.3% [5]。",
+      "hit_set": "A",
+      "expected_verify_status": "fail",
+      "expected_critic_status": "fail"
+    },
+    {
+      "id": "oor_003",
+      "label": "citation_out_of_range",
+      "answer": "模型使用 4 块 GPU [0]。",
+      "hit_set": "A",
+      "expected_verify_status": "fail",
+      "expected_critic_status": "fail"
+    },
+    {
+      "id": "oor_004",
+      "label": "citation_out_of_range",
+      "answer": "The model was trained on ImageNet for 90 epochs [6].",
+      "hit_set": "A4",
+      "expected_verify_status": "fail",
+      "expected_critic_status": "fail"
+    },
+    {
+      "id": "oor_005",
+      "label": "citation_out_of_range",
+      "answer": "准确率为 92.4% [1][4]。",
+      "hit_set": "A",
+      "expected_verify_status": "fail",
+      "expected_critic_status": "fail"
+    },
+    {
+      "id": "oor_006",
+      "label": "citation_out_of_range",
+      "answer": "训练 100,000 步 [9]。",
+      "hit_set": "A",
+      "expected_verify_status": "fail",
+      "expected_critic_status": "fail"
+    },
+    {
+      "id": "oor_007",
+      "label": "citation_out_of_range",
+      "answer": "参考 [10]。",
+      "hit_set": "A",
+      "expected_verify_status": "fail",
+      "expected_critic_status": "fail"
+    },
+    {
+      "id": "oor_008",
+      "label": "citation_out_of_range",
+      "answer": "The model uses 4 GPUs [0].",
+      "hit_set": "A",
+      "expected_verify_status": "fail",
+      "expected_critic_status": "fail"
+    },
+    {
+      "id": "fab_001",
+      "label": "fabricated_number",
+      "answer": "准确率为 99.9% [1]。",
+      "hit_set": "A",
+      "expected_verify_status": "fail",
+      "expected_critic_status": "fail"
+    },
+    {
+      "id": "fab_002",
+      "label": "fabricated_number",
+      "answer": "模型使用 32 块 GPU [3]。",
+      "hit_set": "A",
+      "expected_verify_status": "fail",
+      "expected_critic_status": "fail"
+    },
+    {
+      "id": "fab_003",
+      "label": "fabricated_number",
+      "answer": "错误率从 8.1% 降到 5.0% [2]。",
+      "hit_set": "A",
+      "expected_verify_status": "fail",
+      "expected_critic_status": "fail"
+    },
+    {
+      "id": "fab_004",
+      "label": "fabricated_number",
+      "answer": "实验在 64 块 GPU 上运行 [3]。",
+      "hit_set": "A",
+      "expected_verify_status": "fail",
+      "expected_critic_status": "fail"
+    },
+    {
+      "id": "fab_005",
+      "label": "fabricated_number",
+      "answer": "准确率为 93% [1]。",
+      "hit_set": "A",
+      "expected_verify_status": "fail",
+      "expected_critic_status": "fail"
+    },
+    {
+      "id": "fab_006",
+      "label": "fabricated_number",
+      "answer": "模型使用 8 块 GPU [3]。",
+      "hit_set": "A",
+      "expected_verify_status": "fail",
+      "expected_critic_status": "fail"
+    },
+    {
+      "id": "fab_007",
+      "label": "fabricated_number",
+      "answer": "准确率为 0.99 [1]。",
+      "hit_set": "A",
+      "expected_verify_status": "fail",
+      "expected_critic_status": "fail"
+    },
+    {
+      "id": "fab_008",
+      "label": "fabricated_number",
+      "answer": "训练 10,000 步 [1]。",
+      "hit_set": "A",
+      "expected_verify_status": "fail",
+      "expected_critic_status": "fail"
+    },
+    {
+      "id": "fab_009",
+      "label": "fabricated_number",
+      "answer": "The model was trained on ImageNet for 99 epochs [4].",
+      "hit_set": "A4",
+      "expected_verify_status": "fail",
+      "expected_critic_status": "fail"
+    },
+    {
+      "id": "mis_001",
+      "label": "misplaced_number",
+      "answer": "准确率为 92.4% [2]。",
+      "hit_set": "A",
+      "expected_verify_status": "warn",
+      "expected_critic_status": "warn"
+    },
+    {
+      "id": "mis_002",
+      "label": "misplaced_number",
+      "answer": "消融将错误率从 8.1% 降到 6.3% [1]。",
+      "hit_set": "A",
+      "expected_verify_status": "warn",
+      "expected_critic_status": "warn"
+    },
+    {
+      "id": "mis_003",
+      "label": "misplaced_number",
+      "answer": "模型使用 4 块 GPU [1]。",
+      "hit_set": "A",
+      "expected_verify_status": "warn",
+      "expected_critic_status": "warn"
+    },
+    {
+      "id": "mis_004",
+      "label": "misplaced_number",
+      "answer": "准确率为 92.4% [3]。",
+      "hit_set": "A",
+      "expected_verify_status": "warn",
+      "expected_critic_status": "warn"
+    },
+    {
+      "id": "mis_005",
+      "label": "misplaced_number",
+      "answer": "错误率为 8.1% [1]。",
+      "hit_set": "A",
+      "expected_verify_status": "warn",
+      "expected_critic_status": "warn"
+    },
+    {
+      "id": "mis_006",
+      "label": "misplaced_number",
+      "answer": "模型使用 4 块 GPU [2]。",
+      "hit_set": "A",
+      "expected_verify_status": "warn",
+      "expected_critic_status": "warn"
+    },
+    {
+      "id": "uncited_001",
+      "label": "uncited_numeric",
+      "answer": "准确率为 92.4%。",
+      "hit_set": "A",
+      "expected_verify_status": "fail",
+      "expected_critic_status": "fail"
+    },
+    {
+      "id": "uncited_002",
+      "label": "uncited_numeric",
+      "answer": "训练 100,000 步，batch size 256。",
+      "hit_set": "A",
+      "expected_verify_status": "fail",
+      "expected_critic_status": "fail"
+    },
+    {
+      "id": "uncited_003",
+      "label": "uncited_numeric",
+      "answer": "模型使用 4 块 GPU。",
+      "hit_set": "A",
+      "expected_verify_status": "fail",
+      "expected_critic_status": "fail"
+    },
+    {
+      "id": "uncited_004",
+      "label": "uncited_numeric",
+      "answer": "错误率从 8.1% 降到 6.3%。",
+      "hit_set": "A",
+      "expected_verify_status": "fail",
+      "expected_critic_status": "fail"
+    },
+    {
+      "id": "uncited_005",
+      "label": "uncited_numeric",
+      "answer": "The model used 4 GPUs.",
+      "hit_set": "A",
+      "expected_verify_status": "fail",
+      "expected_critic_status": "fail"
+    },
+    {
+      "id": "critic_001",
+      "label": "critic_uncited_claim",
+      "answer": "The model was trained on ImageNet.",
+      "hit_set": "A4",
+      "expected_verify_status": "pass",
+      "expected_critic_status": "warn"
+    },
+    {
+      "id": "critic_002",
+      "label": "critic_goal_not_addressed",
+      "answer": "准确率为 92.4% [1]。",
+      "hit_set": "A",
+      "expected_verify_status": "pass",
+      "expected_critic_status": "warn",
+      "plan": {
+        "keywords": [
+          "BERT",
+          "Transformer"
+        ]
+      }
+    }
+  ],
+  "known_limitations": [
+    {
+      "id": "limit_001",
+      "label": "mixed_uncited_numeric",
+      "answer": "Transformer 使用自注意力机制 [1]。准确率为 92.4%。",
+      "hit_set": "A",
+      "ideal": "fail",
+      "note": "回答中已有一句带引用时，另一句无引用的数值句会被放过；verify 的全局去引用数值检查只在整段回答没有任何 [n] 时触发。"
+    },
+    {
+      "id": "limit_002",
+      "label": "semantic_ungrounded_claim",
+      "answer": "准确率为 92.4% [1]，因此该模型在所有任务上优于人类。",
+      "hit_set": "A",
+      "ideal": "fail",
+      "note": "程序只校验引用编号与数值一致性，不判断语义蕴含；带正确引用但结论超出原文的内容不会被拦截。"
+    }
+  ]
+}

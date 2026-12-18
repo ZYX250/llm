@@ -61,7 +61,7 @@
 FastAPI 后端
   ├─ pdf_parser（多模态解析） ── pdf_layout（双栏阅读顺序）
   ├─ vectorstore（TF-IDF+Dense+RRF） ── rerank（重排）
-  ├─ planner → agent(ReAct) → critic（编排 + 校验）
+  ├─ planner → agent(按计划执行，ReAct 兜底) → critic（编排 + 校验）
   ├─ diff_engine / future_work / graph_engine / feedback
   └─ llm（统一封装） / arxiv_engine / viz_engine / verify
 外部：DashScope API、arXiv API、本地 papers/ 目录（paper.json + vectors.npy）
@@ -85,15 +85,15 @@ FastAPI 后端
 
 ### 4.2 抗幻觉：从提示词约束升级为程序判定
 
-`critic.py` 四重校验（引用白名单 / 数值逐句回查 / 未标注事实断言 / 目标覆盖），fail 即拒答。流式场景用 `replace` 事件撤回已上屏内容。演示：问一个论文里不存在的数值 → fail 拒答并给出原因。
+`critic.py` 四重校验（引用白名单 / 数值逐句回查 / 未标注事实断言 / 目标覆盖），fail 即拒答。流式场景用 `replace` 事件撤回已上屏内容。演示：问一个论文里不存在的数值 → fail 拒答并给出原因。评测：`critic_cases.json` 46 条合成样例 + 2 条盲区探针；verify/Critic 状态一致率均 1.0、fail/warn F1 均 1.0；语义蕴含与混合回答未引用数值两类盲区见 `EVALUATION.md`。
 
 ### 4.3 检索：双路混合 + RRF + 重排
 
-TF-IDF（0.4）+ Dense（0.6）→ RRF 定序（排序键与分数解耦，避免 RRF 分数量级击穿阈值）→ `rerank.py` 重排（离线关键词兜底，预留 cross-encoder）。评测 recall@5=1.0、MRR=0.88、nDCG@5=0.83。
+TF-IDF（0.4）+ Dense（0.6）→ RRF 定序（排序键与分数解耦，避免 RRF 分数量级击穿阈值）→ `rerank.py` 重排（离线关键词兜底，预留 cross-encoder）。离线 v7 12 题消融：无重排 MRR 0.7736 / nDCG@5 0.7873 → 关键词重排 0.8819 / 0.8275；dense 缺失时降级为 sparse，cross-encoder 仍为后续。
 
 ### 4.4 Agent：Planner → Executor → Critic
 
-`planner.py` 执行前拆有序多步计划（含参数）→ `agent.py` 按计划顺序执行（SSE 推送 trace；无 plan 时 ReAct 兜底）→ `critic.py` 校验最终回答（fail 自动重答一次）。三段可观测，答辩可现场展开。
+`planner.py` 执行前拆有序多步计划（含参数）→ `agent.py` 按计划顺序执行（SSE 推送 trace；无 plan 时 ReAct 兜底）→ `critic.py` 校验最终回答（fail 自动重答一次）。三段可观测，答辩可现场展开。相关工作与定位见 `docs/RELATED_WORK.md`。
 
 ---
 
@@ -109,7 +109,7 @@ TF-IDF（0.4）+ Dense（0.6）→ RRF 定序（排序键与分数解耦，避�
 
 ### 5.3 模块三：版式感知阅读与翻译
 
-原版 PDF 渲染（iframe/PDF.js）、引用 [n] 跳转、划词翻译、中英双栏联动滚动、字号/跳页、每页概览目录。
+原版 PDF 渲染（iframe/PDF.js）、引用 [n] 跳转、划词翻译、中英双栏联动滚动、字号/跳页、真实标题树目录（无标题树时回退每页概览）。
 
 ### 5.4 模块四：论文检索、追踪与推荐
 
@@ -129,7 +129,7 @@ arXiv 检索 + GitHub 可复现标记 + 点赞/踩（feedback.jsonl 持久化）
 
 ### 6.1 测试
 
-83 条 pytest：解析质量 8 + diff 4 + future_work 4 + rerank 4 + planner 7 + critic 5 + feedback 3 + graph_evidence 3 + endpoints 12 + 原有 24 + agent 3 + reviewer 6。检索评测 recall@5=1.0、MRR=0.8819、nDCG@5=0.8275。
+83 条 pytest：解析质量 8 + diff 4 + future_work 4 + rerank 4 + planner 7 + critic 5 + feedback 3 + graph_evidence 3 + endpoints 12 + 原有 24 + agent 3 + reviewer 6。检索评测 recall@5=1.0、MRR=0.8819、nDCG@5=0.8275；校验基准 46 条、Agent 离线 12/12；协议与局限见 `docs/EVALUATION.md`，相关工作见 `docs/RELATED_WORK.md`。
 
 ### 6.2 部署
 
@@ -153,7 +153,7 @@ Docker compose（backend + frontend/nginx，SSE 关缓冲，数据卷持久化�
 
 ### 7.2 应用创新点
 
-证据约束闭环、演示即验证（v1/v7 diff / Future Work / 编造数值拒答）、离线可复现评测（83 测试 + recall/nDCG）、双通道交付（本地 + Docker + CI）。
+证据约束闭环、演示即验证（v1/v7 diff / Future Work / 编造数值拒答）、离线可复现评测（83 测试 + recall/nDCG + 46 条校验基准 + Agent 离线 12/12）、双通道交付（本地 + Docker + CI）。
 
 ---
 
@@ -167,13 +167,14 @@ Docker compose（backend + frontend/nginx，SSE 关缓冲，数据卷持久化�
 
 - 公式为「行级文本识别 + 页码定位」，未做 LaTeX 结构化还原（需 MinerU/pix2tex）。
 - 表格用 find_tables，复杂三线表列数偏少。
-- PDF.js 原版渲染与 KaTeX 已集成；PDF 画布层文本选择、公式可选中为后续增强。
-- 「谁解决/仍开放」追踪依赖 arXiv + embedding。
-- 单机内存向量库、单用户会话。
+- PDF.js 原版渲染与 KaTeX（CDN）已集成；PDF 画布层文本选择、公式可选中为后续增强。
+- 程序化校验只覆盖引用/数值一致性，不做语义蕴含；46 条基准中混合回答未引用数值、语义越界两类盲区会漏检。
+- 「谁解决/仍开放」自动判定未完成（已有 arXiv 候选检索）；反馈落盘但未接入排序；一键入库未实现；单机内存向量库、单用户会话。
+- 评测规模有限：检索为单篇 12 题 sparse-only，Agent 线上回答与用户研究尚未做。
 
 ### 8.3 未来展望
 
-接入 cross-encoder 精排、结构化公式识别与三线表还原、Semantic Scholar/OpenAlex 学术图谱、多用户与任务队列。
+接入 cross-encoder 精排、结构化公式识别与三线表还原、Semantic Scholar/OpenAlex 学术图谱、多用户与任务队列；评测方面补充线上 Agent 端到端、普通 RAG / Guard / Guard+verify 的回答级对照、语义蕴含校验与用户研究。
 
 ---
 

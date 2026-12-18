@@ -46,12 +46,12 @@
 ### P2-1 Agent 升级：Planner + Critic（backend/planner.py + critic.py）
 - **Planner**：`make_plan(query)` 在执行前把意图拆成有序多步工具计划（含参数与理由），规则路径离线可复现，LLM JSON 精排失败自动回退。接口 `GET /agent/plan?q=`。
 - **Critic**：`critique(answer, hits, plan)` 在给出答案前做程序化复核——引用白名单 + 数值回查（复用 verify）+ 未标注引用的事实断言(warn) + 目标覆盖(warn)，输出结构化 verdict/suggestions。已接入 `/qa`、`/qa/stream`（新增 `critic` 字段）。
-- Executor 沿用原有 ReAct 多轮循环（agent.py），形成「计划→执行→校验」三段可观测链路。
-- 测试 test_planner.py（6 条）+ test_critic.py（5 条）。
+- Executor 按 `planner.make_plan` 的计划顺序执行工具，最终回答过 Critic；无 plan 时保留 ReAct 多轮循环兜底，形成「计划→执行→校验」三段可观测链路。
+- 测试 test_planner.py（7 条）+ test_critic.py（5 条）+ test_agent.py（3 条）。
 
 ### P1-3/P1-4 图谱 evidence + 反馈 + 版本策略（backend/graph_engine.py + feedback.py）
 - 图谱边携带 evidence（引用边→匹配到的标题+命中数；版本边→arxiv_id+相似度）；节点携带 year/venue/authors/arxiv_id；get_graph 注入解析出的元数据。
-- 反馈点赞/踩：feedback.py 追加写 feedback.jsonl（幂等覆盖），接口 `POST/GET /search/feedback`；分数供检索加权与 idea 状态判定复用。
+- 反馈点赞/踩：feedback.py 追加写 feedback.jsonl（幂等覆盖），接口 `POST/GET /search/feedback`；当前可查询汇总，排序加权与 idea 状态判定为后续工作。
 - 版本保留/覆盖策略：`POST /papers/{id}/version`（keep/overwrite/keep_both），meta.json 记录 active/superseded_by。
 - 测试 test_graph_evidence.py（3 条）+ test_feedback.py（3 条）。
 
@@ -69,6 +69,7 @@
 ## 测试基线
 - pytest：24 → **83 passed**（解析质量 8 + diff 4 + future_work 4 + rerank 4 + planner 7 + critic 5 + feedback 3 + graph_evidence 3 + endpoints 12 + 原有 24 + agent 3 + reviewer 6）。
 - 离线可复现（不依赖 LLM/API），命令：`cd backend && .venv\Scripts\python.exe -m pytest tests -q`。
+- 评测证据：`eval/eval_report.json`（rerank 消融，MRR 0.7736→0.8819）、`eval/critic_eval_report.json`（46 条校验基准）、`eval/agent_eval_report.json`（离线 12/12）；协议与效度威胁见 `docs/EVALUATION.md`，相关工作见 `docs/RELATED_WORK.md`。
 
 ## 下一步（按 ROI）
 1. **P0-1~5 阅读交互**（PDF.js 原版渲染、引用跳转、联动滚动、划词翻译、KaTeX）——已完成；下一步优先公网部署（2.4）+ 演示视频（2.2）。
@@ -81,3 +82,8 @@
 - baseline/inspect_parse.json（标题树/作者/图注/表格/警告明细）
 - baseline/probe_diff.json（v1↔v7 diff 样例）
 - baseline/future_work.json（抽取出的 future work idea）
+- baseline/ocr_check.json（扫描件 OCR 触发证据）
+- eval/critic_cases.json + eval/critic_eval_report.json（程序化校验基准）
+- eval/eval_report.json（检索 + rerank 消融）
+- docs/EVALUATION.md（RQ/指标/结果/效度威胁）
+- docs/RELATED_WORK.md（相关工作定位）

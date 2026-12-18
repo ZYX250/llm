@@ -8,9 +8,9 @@
 ```
 ┌───────────────────────────────────────────────────────────────┐
 │  前端 Vue3 + Vite（阅读 / 问答 / 检索 / 图谱 / 写作 / Agent）      │
-│  · 阅读：分页正文 + 中英对照 + 每页概览目录（PDF.js 升级见 §8）    │
+│  · 阅读：分页正文 + 中英对照 + 真实标题树目录（无标题树回退每页概览）    │
 │  · 问答：SSE 流式 + 溯源锚点 + 置信度 + Critic 校验               │
-│  · Agent：plan → ReAct 执行 → critic 校验 三段轨迹               │
+│  · Agent：plan → 按计划执行 → critic 校验 三段轨迹               │
 └──────────────┬───────────────────────────────────────────────┘
                │ /api（vite 代理 / nginx 反代，去掉前缀）
 ┌──────────────▼───────────────────────────────────────────────┐
@@ -41,7 +41,7 @@
 | 公式 | 数学字体启发式 + `$...$` 路径 | 8 条（行级文本，LaTeX 结构化见 §8 局限） |
 | 阅读顺序 | 单栏 sort=True；双栏 pdf_layout A3 | 单栏 v1/v7 与基线 diff 为空 |
 
-复现：`cd backend && python -c "import pdf_parser; print(pdf_parser.parse_pdf('papers/6ac088d680/1706.03762v7.pdf')['headings'])"`
+复现：`cd backend && python -c "import pdf_parser; print(pdf_parser.parse_pdf('../pdf/1706.03762v7.pdf')['headings'])"`
 
 ## 3 Agent：Planner → Executor → Critic（P2-1）
 
@@ -59,15 +59,17 @@
 - 两阶段：混合检索（TF-IDF + Dense，RRF 定序）→ `rerank.py` 重排（在 `_expand_retrieval` 内执行，`/qa`、`/qa/stream`、Agent 的 `rag_qa` 共用；离线关键词重叠兜底，预留 gte-reranker/cross-encoder 接入，无模型时降级不中断）。
 - 评测：`backend/eval/run_eval.py`，12 条固定 QA（问题→answer span→gold 页），页面级去重。
 
-| 指标 | 值（离线 sparse，12/12 可解析） |
-|---|---|
-| recall@5 / recall@10 | 1.0 / 1.0 |
-| MRR | 0.8819 |
-| nDCG@5 | 0.8275 |
+| 指标 | 无重排 | + 关键词重排 |
+|---|---:|---:|
+| recall@5 / recall@10 | 1.0 / 1.0 | 1.0 / 1.0 |
+| MRR | 0.7736 | **0.8819** |
+| nDCG@5 | 0.7873 | **0.8275** |
 
-复现：`cd backend && python eval/run_eval.py`（产出 eval/eval_report.json）。
+复现：`cd backend && python eval/run_eval.py`（产出 eval/eval_report.json）。本次 dense 不可用，结果降级为 sparse；rerank 只证明离线关键词重排的增量，不外推到 cross-encoder。
 
 - Agent 任务评测：`backend/eval/agent_eval.py` + `agent_tasks.json`（12 个任务，其中 2 个多步）；离线规则规划 `task_success_rate=1.0`（12/12）、`multi_step_success_rate=1.0`；`--live` 可跑 Planner→工具→Critic 全链路（需要 API Key）。
+- 程序化校验基准：`backend/eval/critic_eval.py` + `critic_cases.json`（46 条合成样例 + 2 条盲区探针）；当前 verify 与 Critic 的状态一致率均为 1.0，fail/warn P/R/F1 均为 1.0；两类已知盲区（混合回答中的未引用数值、语义越界）见 `docs/EVALUATION.md`。
+- 相关工作和定位：`docs/RELATED_WORK.md`。
 
 ## 5 创新闭环（P1）
 
@@ -86,7 +88,7 @@
 ## 7 评测与测试
 
 - 83 条 pytest：解析质量 8 + diff 4 + future_work 4 + rerank 4 + planner 7 + critic 5 + feedback 3 + graph_evidence 3 + endpoints 12 + 原有 24 + agent 3 + reviewer 6。
-- 检索评测：§4。
+- 检索评测：§4；程序化校验基准与回答级对照协议见 `docs/EVALUATION.md`。
 - 全部后端评测离线可复现（不依赖 LLM/API key）。
 
 ## 8 已知局限与后续
@@ -94,8 +96,9 @@
 - 公式为「行级文本识别 + 页码定位」，未做 LaTeX 结构化还原（需 MinerU/pix2tex）。
 - 表格结构用 PyMuPDF find_tables，复杂三线表列数偏少（已过滤假阳性，结构化还原待加强）。
 - 阅读页已支持 PDF.js 原版渲染（翻页/缩放/自适应）、引用 `[n]` 跳转、中英联动滚动、划词翻译；KaTeX 公式经 CDN 渲染。PDF 画布层暂不支持文本选择（公式渲染以文字模式为准）。
-- rerank 当前为离线关键词兜底，接入 cross-encoder 后消融实验见 eval。
-- 「谁解决/仍开放」追踪依赖 arXiv 检索 + embedding，已预留接口与数据契约，需网络/API 补齐。
+- rerank：已给出无重排 vs 离线关键词重排的对照（MRR 0.7736→0.8819）；dense/cross-encoder 的对照仍为后续工作。
+- 程序化校验只检查引用编号、数值与目标覆盖，不做语义蕴含；46 条基准中混合回答未引用数值、语义越界两类盲区会漏检（`EVALUATION.md` §4–5）。
+- 「谁解决/仍开放」当前实现 arXiv 候选检索（`/future-work/solve`），自动判定仍依赖人工/语义匹配；反馈已落盘但尚未接入排序；一键入库尚未实现。
 - 单机内存向量库、单用户会话；多租户与任务队列为后续工作。
 
 ## 附录：接口清单（新增/变更）

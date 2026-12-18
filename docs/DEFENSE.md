@@ -9,7 +9,7 @@
    边界：Planner 的 LLM 精排路径需 API，离线走规则路径。
 
 2. **Critic 如何避免误杀正常答案？**
-   只校验四类硬问题：引用越界、数值无出处、未标注断言、目标未覆盖；年份/页码/行首序号/纯数字符号已豁免，且 warn 级不拒答。证据：`verify.py` 的豁免正则、`test_critic.py`。
+   只校验四类硬问题：引用越界、数值无出处、未标注断言、目标未覆盖；年份/页码/行首序号/纯数字符号已豁免，且 warn 级不拒答。46 条程序化校验基准中 verify/Critic 状态一致率 1.0、fail/warn F1=1.0；已知盲区见 `EVALUATION.md`（混合回答中的未引用数值、语义越界）。证据：`verify.py` 的豁免正则、`test_critic.py`、`eval/critic_eval.py`。
 
 3. **工具调用参数是怎么传的？**
    计划里每个 step 带 params（query/paper_ids/top_k 等），不是拼进自然语言。证据：`planner.py` TOOL_SPECS。
@@ -18,7 +18,7 @@
    检索按 scope 限定 paper_ids，上下文带「论文+页码」编号，Critic 校验引用落在本次片段内。证据：`vectorstore.search(scope=...)`。
 
 5. **rerank 增益来自哪一步？如何证明？**
-   两阶段（召回→重排），QA 路径已调用 `rerank`（离线关键词兜底 + 预留 cross-encoder）；评测脚本输出 recall/MRR/nDCG。当前 offline 兜底 recall@5=1.0，cross-encoder 消融为后续工作（诚实说明）。
+   两阶段（召回→重排），QA 路径已调用 `rerank`（离线关键词兜底 + 预留 cross-encoder）；评测脚本输出 recall/MRR/nDCG。12 题、v7、离线 sparse 下已做对照：无重排 MRR 0.7736 / nDCG@5 0.7873 → 关键词重排 0.8819 / 0.8275（+0.1083 / +0.0402）；cross-encoder 消融为后续工作（诚实说明）。
 
 ## B. 科研创新性（25%）
 
@@ -26,7 +26,7 @@
    摘要/正文/参考文献三层分别 difflib；参考文献按归一化 key 精确对齐，正文句子级 + 数字噪声过滤。阈值集中在 diff_engine.py，可配置。证据：v1/v7 捕获 BLEU 41.0→41.8。
 
 7. **「谁解决」如何避免 LLM 编造引用？**
-   三重判定（检索 + 时间先后 + 证据句），无证据一律「仍开放」。当前抽取已实现，追踪匹配依赖 arXiv/embedding，已预留接口（诚实说明）。
+   三重判定（检索 + 时间先后 + 证据句），无证据一律「仍开放」。当前已实现 idea 抽取与 arXiv 候选检索（`POST /future-work/solve`），候选排序依赖关键词/embedding；是否真正「解决」仍需人工判断或语义匹配，已在 `EVALUATION.md` 标为后续工作。
 
 8. **Future Work 是抽取的还是模型写的？**
    抽取：定位 Conclusion 章节 → 线索词过滤 → 并列动词原子化拆分。证据：抽出 2 条经典 idea，`future_work.py`。
@@ -35,12 +35,12 @@
    每条边带 evidence（引用边→匹配标题+命中数；版本边→arxiv_id+相似度）。证据：`test_graph_evidence.py`。
 
 10. **创新性相对已有工作的差异在哪？**
-    见 `docs/INNOVATION.md` 对比表：程序化抗幻觉、outline 标题树、版本段落 diff、Future Work 抽取四点是主要差异。
+    见 `docs/RELATED_WORK.md` 与 `docs/INNOVATION.md` 对比表：程序化抗幻觉、outline 标题树、版本段落 diff、Future Work 抽取四点是主要差异；与 Self-RAG/CRAG/CoVe/ALCE/GraphRAG/PaperQA2 的关系和边界均在其中说明。
 
 ## C. 工程质量（10%）
 
 11. **怎么保证可复现？**
-    Docker compose 一键起 + requirements 固定版本 + .env.example + 83 条 pytest + CI（ruff+pytest+build）。
+    Docker compose 一键起 + requirements 固定版本 + .env.example + 83 条 pytest + 离线评测（检索/校验/Agent）+ CI（ruff+pytest+离线评测+build）。
 
 12. **541 页 PDF 会不会卡？**
     后台线程解析 + 分阶段进度；单栏 sort=True 不重排；已有 async parse。541 页长书已在本机实测：上传 → 解析 → 问答跑通；15 页论文解析秒级。
@@ -49,7 +49,7 @@
     向量库重建持锁做 embedding 的旧问题已记录；当前单机规模可接受，后续把 embedding 移出锁（诚实说明）。
 
 14. **测试覆盖哪些？**
-    解析/检索/diff/idea/rerank/planner/critic/feedback/graph 九块 83 条，另有 Agent 任务评测（离线规划 12/12）；e2e 待补。
+    解析/检索/diff/idea/rerank/planner/critic/feedback/graph 九块 83 条，另有 Agent 离线任务评测（12/12）、程序化校验基准（46 条）与 rerank 消融；线上 answer-level 对照与人评待补。
 
 15. **代码规范？**
     ruff（backend/.ruff.toml）+ 前端待 ESLint；CI 门禁。
@@ -66,24 +66,24 @@
     Docker compose 部署方案已就绪，公网地址/7 天可用性需实际部署记录（诚实说明）。
 
 19. **点赞/踩如何影响结果？**
-    持久化到 feedback.jsonl，分数供检索加权；可开关可回滚。
+    已实现点赞/踩的落盘与汇总（`POST/GET /search/feedback`，`feedback.jsonl` 幂等覆盖）；**当前尚未接入检索/推荐排序**，排序加权是后续工作（如实说明，不把「已记录」说成「已排序」）。
 
 20. **一键入库怎么实现？**
-    检索结果 → 解析流水线 → paper.json → 增量向量库 + 图谱；arXiv 下载走代理（需网络）。
+    当前实现的是 arXiv 检索与 PDF 代理下载（`GET /search/arxiv`、`GET /arxiv/pdf`）；**「下载后一键解析→向量库→图谱」尚未实现**，计划复用现有 upload/parse 流水线与 `arxiv_engine.fetch_pdf`，列为后续工作。
 
 ## E. UI/UX（10%）
 
 21. **阅读体验做了哪些？**
-    分页正文 + 中英对照 + 每页概览目录 + 字号/跳页 + PDF.js 原版渲染/翻页缩放；引用 `[n]` 跳转、划词翻译、联动滚动均可演示。
+    分页正文 + 中英对照 + 真实标题树目录（PDF outline + `real_page`，无标题树时回退每页概览）+ 字号/跳页 + PDF.js 原版渲染/翻页缩放；引用 `[n]` 跳转、划词翻译、联动滚动均可演示。
 
 22. **流式与思考过程可视化？**
-    QA token 流式；Agent 步骤条 + plan（/agent/plan）+ critic 校验；最终答案流式待补。
+    QA token 流式；Agent 步骤条 + plan（/agent/plan）+ Critic 校验；Agent 的最终回答目前以最终事件整体返回，token 级流式待补。
 
 23. **公式怎么显示？**
-    当前纯文本；KaTeX 渲染在 P0 升级项里（诚实说明）。
+    已接入 KaTeX（通过 CDN 加载，无网络时 `renderRich` 退化为纯文本）；公式内容仍为行级文本，LaTeX 结构化还原需 MinerU/pix2tex，属于后续工作。
 
 24. **图谱交互？**
-    ECharts 力导向 + 节点大小/拖拽/缩放 + 边类型（实线引用/虚线版本）；节点大小映射 PageRank 待补。
+    ECharts 力导向 + 节点大小映射 PageRank + 拖拽/缩放 + 边类型（实线引用/虚线版本）；悬停显示年份/会议/中介中心性；节点颜色区分基石/衍生。
 
 25. **错误态/加载态？**
     后端统一 ok/msg 错误契约；前端加载/空态基本覆盖。
@@ -91,16 +91,16 @@
 ## F. 学术价值与广度（10%）
 
 26. **AI4S 价值在哪？**
-    把「读论文」变成「证据约束的确定性工具」，抗幻觉 + 溯源 + 版本/方向追踪直接服务科研工作流。
+    把「读论文」变成「证据约束的确定性工具」，抗幻觉 + 溯源 + 版本/方向追踪直接服务科研工作流。证据链不只是功能演示：83 条测试、rerank 消融、46 条校验基准、Agent 离线 12/12 均可离线复现（见 `EVALUATION.md`）；同时如实声明没有人工用户研究。
 
 27. **可推广性？**
-    模块化后端 + 统一 paper.json schema + Docker 部署；局限：单机向量库/单用户。
+    模块化后端 + 统一 paper.json schema + Docker 部署；局限：单机向量库/单用户，跨学科/中文论文独立评测尚未做（现有检索评测为 v7 单篇 12 题）。
 
 28. **AI 协同与 Prompt 调优策略？（赛题 3.4）**
-    诚实说明：本作品在 AI 辅助编程下完成，核心架构（解析/编排/校验）由本人设计审查，AI 承担代码生成与初稿；Prompt 策略集中在 planner/critic/verify 的约束设计。
+    诚实说明：本作品在 AI 辅助编程下完成，核心架构（解析/编排/校验）由本人设计审查，AI 承担代码生成与初稿；Prompt 策略集中在 GUARD_PROMPT 的 6 条引用/数值约束、planner 的 JSON 计划 schema、verify/critic 的集合与正则判定，并用 83 条测试 + 46 条校验基准反推约束是否落地。
 
 29. **局限性？**
-    `docs/TECHNICAL.md` §8：公式 LaTeX 结构化、三线表、PDF 画布文本选择、cross-encoder、「谁解决」追踪为已知局限。
+    见 `EVALUATION.md` §5–6：校验只覆盖引用/数值一致性，不做语义蕴含（带正确引用但结论越界仍会漏检）；混合回答中无引用的数值句会漏检；现有检索评测为单篇 12 题 sparse-only；Agent 线上端到端、回答级基线对照、跨领域/用户研究尚未完成。另：公式 LaTeX/三线表、扫描件英文空格、cross-encoder、反馈排序接入、一键入库未实现或未完成。
 
 30. **现场兜底？**
     公网挂→本地录屏；解析超时→异步进度+可重试；Agent 答错→展示 Critic trace 比遮掩更得分。

@@ -1,5 +1,6 @@
 """P2-2 检索评测：在 v7 上对固定 QA 集计算 recall@5/10、MRR、nDCG@5（离线 sparse）。
 
+同时输出「不重排 / 重排」两组指标，作为 rerank 的离线消融。
 用法：cd backend && python eval/run_eval.py
 产出：eval/eval_report.json
 """
@@ -44,6 +45,37 @@ def idcg(gold_count, k=5):
     return sum(1.0 / math.log2(i + 2) for i in range(n))
 
 
+def metrics(hits, gp):
+    """页面级去重后的检索指标；同一页多个 chunk 只计一次，保证 nDCG ≤ 1。"""
+    pages = []
+    seen = set()
+    for h in hits:
+        p = h["page"]
+        if p not in seen:
+            seen.add(p)
+            pages.append(p)
+    rel = [1 if p in gp else 0 for p in pages]
+    mrr = 0.0
+    for i, r in enumerate(rel):
+        if r:
+            mrr = 1.0 / (i + 1)
+            break
+    ndcg5 = (dcg(rel[:5]) / idcg(len(gp), 5)) if idcg(len(gp), 5) > 0 else 0.0
+    return {
+        "recall@5": 1 if any(rel[:5]) else 0,
+        "recall@10": 1 if any(rel[:10]) else 0,
+        "mrr": round(mrr, 4),
+        "nDCG@5": round(ndcg5, 4),
+    }
+
+
+def summarize(rows, key):
+    rs = [r for r in rows if r.get("resolvable")]
+    n = len(rs) or 1
+    return {k: round(sum(r[key][k] for r in rs) / n, 4)
+            for k in ("recall@5", "recall@10", "mrr", "nDCG@5")}
+
+
 def main():
     parse = pdf_parser.parse_pdf(V7)
     vs = VectorStore(dense_weight=0.6)
@@ -56,44 +88,34 @@ def main():
         if not gp:
             rows.append({"query": item["query"], "resolvable": False, "gold_pages": []})
             continue
-        hits = vs.search(item["query"], top_k=10)
-        hits = rerank.rerank(item["query"], hits, top_n=10)
-        pages = [h["page"] for h in hits]
-        # 页面级去重：同一页多个 chunk 只计一次，保证 nDCG ≤ 1
-        seen = set()
-        dedup = []
-        for p in pages:
-            if p not in seen:
-                seen.add(p)
-                dedup.append(p)
-        pages = dedup
-        rel = [1 if p in gp else 0 for p in pages]
-        mrr = 0.0
-        for i, r in enumerate(rel):
-            if r:
-                mrr = 1.0 / (i + 1)
-                break
-        ndcg5 = (dcg(rel[:5]) / idcg(len(gp), 5)) if idcg(len(gp), 5) > 0 else 0.0
+        base_hits = vs.search(item["query"], top_k=10)
+        rr_hits = rerank.rerank(item["query"], base_hits, top_n=10)
         rows.append({
             "query": item["query"],
             "resolvable": True,
             "gold_pages": gp,
-            "hits_top5": [{"page": h["page"], "score": round(h["score"], 3)} for h in hits[:5]],
-            "recall@5": 1 if any(rel[:5]) else 0,
-            "recall@10": 1 if any(rel[:10]) else 0,
-            "mrr": round(mrr, 4),
-            "nDCG@5": round(ndcg5, 4),
+            "without_rerank": metrics(base_hits, gp),
+            "with_rerank": metrics(rr_hits, gp),
+            "hits_top5_without_rerank": [{"page": h["page"], "score": round(h["score"], 3)}
+                                         for h in base_hits[:5]],
+            "hits_top5": [{"page": h["page"], "score": round(h["score"], 3)}
+                          for h in rr_hits[:5]],
         })
 
-    resolvable = [r for r in rows if r.get("resolvable")]
-    n = len(resolvable) or 1
+    with_metrics = summarize(rows, "with_rerank")
+    without_metrics = summarize(rows, "without_rerank")
+    n_resolvable = sum(1 for r in rows if r.get("resolvable"))
     report = {
         "n_queries": len(qa),
-        "n_resolvable": len(resolvable),
-        "recall@5": round(sum(r["recall@5"] for r in resolvable) / n, 4),
-        "recall@10": round(sum(r["recall@10"] for r in resolvable) / n, 4),
-        "mrr": round(sum(r["mrr"] for r in resolvable) / n, 4),
-        "nDCG@5": round(sum(r["nDCG@5"] for r in resolvable) / n, 4),
+        "n_resolvable": n_resolvable,
+        # 兼容原有字段：顶层指标 = 重排后的结果
+        "recall@5": with_metrics["recall@5"],
+        "recall@10": with_metrics["recall@10"],
+        "mrr": with_metrics["mrr"],
+        "nDCG@5": with_metrics["nDCG@5"],
+        "with_rerank": with_metrics,
+        "without_rerank": without_metrics,
+        "delta": {k: round(with_metrics[k] - without_metrics[k], 4) for k in with_metrics},
         "rerank_model": rerank.RERANK_MODEL or "offline-keyword",
         "rows": rows,
     }

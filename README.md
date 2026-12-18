@@ -16,6 +16,7 @@ llm_competition/
 ├── deploy_server.sh     # 云服务器(Ubuntu)一键部署：nginx 反代 + systemd 自启（提交要求 2.4 在线演示）
 ├── deploy_demo.ps1      # 本地 Windows 一键演示（含 ngrok 隧道，适合现场答辩）
 ├── README.md
+├── docs/                # TECHNICAL / EVALUATION / RELATED_WORK / DEFENSE / INNOVATION / VIDEO_SCRIPT
 ├── backend/
 │   ├── main.py            # FastAPI 应用与全部路由（含持久化/异步解析/Agent多步）
 │   ├── llm.py             # 大模型封装（含磁盘结果缓存）
@@ -31,13 +32,15 @@ llm_competition/
 │   ├── requirements.txt
 │   ├── verify.py          # 抗幻觉程序判定（引用白名单 + 逐句数值回查 + 拒答）
 │   ├── tests/             # pytest：83 条（解析 / 检索 / 版本 / Agent / Critic / 端点 / 评审只读等）
+│   ├── eval/              # qa_set / critic_cases / agent_tasks 与离线评测脚本
 │   ├── .env               # 配置 DASHSCOPE_API_KEY（必需，从 .env.example 复制）
 │   └── papers/            # 论文落盘目录（parse.json + meta.json 持久化）
 └── frontend/
     ├── src/App.vue        # 六大模块前端界面
+    ├── src/components/PdfReader.vue  # PDF.js 原版渲染
     ├── vite.config.js     # /api 代理到 8000
     ├── public/echarts.min.js  # ECharts 本地化（离线可用）
-    └── index.html         # 引用本地 ECharts + KaTeX（渲染问答公式）
+    └── index.html         # 引用本地 ECharts + CDN KaTeX（渲染问答公式）
 ```
 
 ## Docker 一键部署（评审环境推荐）
@@ -52,7 +55,7 @@ docker compose up --build
 - 数据持久化在 `backend/papers/` 与 `backend/.cache/`（挂载卷），重启不丢文献库
 - 健康检查：`GET http://localhost:8000/` 返回 `{"status":"running", ...}`
 
-CI（GitHub Actions）：`.github/workflows/ci.yml` 跑 ruff + pytest + 前端 build；后端开发依赖见 `backend/requirements-dev.txt`，代码规范见 `backend/.ruff.toml`。
+CI（GitHub Actions）：`.github/workflows/ci.yml` 跑 ruff + pytest + 离线评测（检索/校验/Agent）+ 前端 build；后端开发依赖见 `backend/requirements-dev.txt`，代码规范见 `backend/.ruff.toml`。
 
 ## 启动步骤
 
@@ -138,7 +141,7 @@ npm run dev
 - **向量库持久化**：论文解析结果与元数据落盘到 `backend/papers/*.json`，重启自动恢复，不丢失文献库与图谱。
 - **LLM 结果缓存**：`llm.py` 内置磁盘缓存（默认 7 天 TTL），重复问题/翻译直接命中，省 token、提速、防抖。
 - **长 PDF 异步解析**：上传即返回，后台线程解析，前端实时进度条；541 页长文档不再阻塞接口。
-- **Agent 多步编排**：`/agent/chat` 依据意图解析出**有序多步工具计划**并在前端展示执行步骤条。
+- **Agent 多步编排**：`/agent/plan` 产出带参计划，`/agent/chat` 按计划顺序执行并在前端展示步骤条；无 plan 时保留 ReAct 兜底。
 - **抗幻觉增强**：QA 系统提示加入护栏（禁止臆造、证据不足明确说明、区分事实与推测）；返回命中**置信度分级**（高/中/低）与原文锚点。
 - **ECharts 本地化**：图表库下载到本地，离线也能生成引用图谱。
 
@@ -149,7 +152,7 @@ npm run dev
 - `UnderstandingDeepLearning_02_09_26_C.pdf` —— 541 页长教材（分块/索引/异步进度）
 
 ## 验证要点（对应评审）
-- **Agent/工作流（35%）**：`/agent/chat` 与 `/agent/chat/stream` —— 多轮 ReAct 循环（最多 3 轮，工具结果回喂模型决定下一步）、六大工具注册表、SSE 逐步推送推理轨迹、会话记忆落盘
+- **Agent/工作流（35%）**：`/agent/plan` 产出有序计划，`/agent/chat` 与 `/agent/chat/stream` 按计划顺序执行工具（SSE trace），最终回答过 Critic（fail 自动重答一次），会话记忆落盘；无 plan 时保留 ReAct 多轮兜底
 - **抗幻觉 RAG**：混合检索（RRF 融合定序）+ 回答带 `[1][2]` 引用编号 + **程序判定层**（引用越界判 fail、数值无出处判 fail、误引判 warn）+ 置信度分级
 - **多模态解析**：扫描件自动 OCR、标题树、公式（数学字体启发式）、表格、参考文献，长文档异步解析
 - **工程可复现**：模块化解耦、requirements.txt、磁盘持久化、结果缓存、本地 ECharts、83 条 pytest
@@ -169,6 +172,12 @@ cd backend
 .venv\Scripts\python.exe eval\agent_eval.py
 ```
 离线规则规划 `task_success_rate` 1.0（12/12，多步任务 2/2）；`--live` 可跑 Planner→工具→Critic 全链路（需要 API Key 与已入库论文）。
+
+## 评测与学术证据
+
+- `docs/EVALUATION.md`：研究问题、数据集、指标、效度威胁；含 rerank 消融（MRR 0.7736→0.8819）、46 条程序化校验基准、Agent 离线 12/12、已知盲区。
+- `docs/RELATED_WORK.md`：与 Self-RAG / CRAG / CoVe / ALCE / GraphRAG / PaperQA2 等工作的关系与差异化主张。
+- 复现命令：`python eval/run_eval.py`、`python eval/critic_eval.py`、`python eval/agent_eval.py`。
 
 打提交包（自动排除 `.env`、`.venv`、`node_modules`、`.cache`、`chroma_db`、`papers`、`dist`、`*_old*`、`ngrok.exe`；打包后会回读 ZIP 做泄漏检查，命中敏感文件即报错并删除产物）：
 ```powershell
