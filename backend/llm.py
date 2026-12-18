@@ -4,12 +4,13 @@ llm.py — 大模型统一封装
 提供：对话、流式对话、文本向量化(embedding)、学术翻译、综述/框架/前沿提炼等专用生成。
 新增：磁盘结果缓存（命中直接返回，省 token、提速、防抖）。
 """
+import hashlib
+import json
 import os
 import re
-import json
-import time
-import hashlib
 import threading
+import time
+
 import requests
 from dotenv import load_dotenv
 
@@ -45,7 +46,7 @@ def _cache_get(key):
             return None
         if time.time() - os.path.getmtime(p) > CACHE_TTL:
             return None
-        with open(p, "r", encoding="utf-8") as f:
+        with open(p, encoding="utf-8") as f:
             return json.load(f)["content"]
     except Exception:
         return None
@@ -185,14 +186,30 @@ def stream_chat(messages, model=None, temperature=0.3):
 _EMB_MEM = {}   # 单条文本 -> 向量（进程内）。增删论文时只需算增量，不必全库重算
 
 
-def embed_texts(texts):
+def _embed_batch(part):
+    """单个批次尝试 2 次；成功返回向量列表，失败返回 None。"""
+    for _attempt in range(2):
+        try:
+            resp = requests.post(
+                EMB_URL, headers=_headers(),
+                json={"model": EMB_MODEL, "input": part, "dimensions": 1024},
+                timeout=60,
+            )
+            res = resp.json()
+            if "data" in res and len(res["data"]) == len(part):
+                return [d["embedding"] for d in res["data"]]
+        except Exception:
+            pass
+        time.sleep(0.5)
+    return None
+
+
+def embed_texts(texts, workers=4):
     """批量文本向量化（两级缓存）。失败返回 None，调用方应降级为 sparse。
 
     1) 进程内按单条文本缓存：删除/新增论文只会重算涉及的 chunk，其余直接命中；
-       旧实现按整批文本做 key，删一篇后批次全变，导致缓存 100% 失效、删除要等数十秒。
     2) 磁盘按整批缓存：进程重启后同一批文本仍可免调用。
-    注意 DashScope 兼容模式单次 input 有条数上限（实测 120 条整体失败、10 条正常），
-    因此按 10 条分批；任意一批失败就返回 None，由上层降级为纯 sparse。
+    优化：先按 25 条/4 线程并发（大文档如 541 页可提速数倍），失败则退回 10 条/串行。
     """
     if not API_KEY or not texts:
         return None
@@ -211,43 +228,24 @@ def embed_texts(texts):
         ).encode("utf-8")).hexdigest()
         cached = _cache_get(key)
         if cached is not None and len(cached) == len(miss):
-            for t, e in zip(miss, cached):
+            for t, e in zip(miss, cached, strict=False):
                 _EMB_MEM[t] = e
         else:
-            out = []
-            batch = 10
-            failed_batch = None
-            for i in range(0, len(miss), batch):
-                part = miss[i:i + batch]
-                ok = False
-                last_err = None
-                for _attempt in range(2):
-                    try:
-                        resp = requests.post(
-                            EMB_URL, headers=_headers(),
-                            json={"model": EMB_MODEL, "input": part, "dimensions": 1024},
-                            timeout=60,
-                        )
-                        res = resp.json()
-                        if "data" in res and len(res["data"]) == len(part):
-                            # 每批成功立即写入内存缓存：后面即使断连，已算好的部分也不会白丢
-                            for t, d in zip(part, res["data"]):
-                                _EMB_MEM[t] = d["embedding"]
-                            out.extend(d["embedding"] for d in res["data"])
-                            ok = True
-                            break
-                        last_err = str(res)[:150]
-                    except Exception as e:
-                        last_err = f"{type(e).__name__}: {e}"
-                        time.sleep(0.5)
-                if not ok:
-                    failed_batch = i // batch + 1
+            from concurrent.futures import ThreadPoolExecutor
+
+            out = None
+            for batch, nworkers in ((25, workers), (10, 1)):
+                parts = [miss[i:i + batch] for i in range(0, len(miss), batch)]
+                with ThreadPoolExecutor(max_workers=nworkers) as ex:
+                    results = list(ex.map(_embed_batch, parts))
+                if all(r is not None for r in results):
+                    out = [e for r in results for e in r]
                     break
-            if failed_batch is not None:
-                print(f"embedding 第 {failed_batch} 批失败（已缓存 {len(out)}/{len(miss)} 条），本次降级 sparse：{last_err}")
+            if out is None:
+                print(f"embedding 失败（{len(miss)} 条），本次降级 sparse")
                 return None
-            # 校验条数：DashScope 偶尔会少返回（空文本/超长会被跳过），
-            # 条数不一致会造成向量与 chunk 错位，比直接降级更危险，这里一律返回 None。
+            for t, e in zip(miss, out, strict=False):
+                _EMB_MEM[t] = e
             if len(out) != len(miss):
                 print(f"embedding 返回条数不匹配（{len(out)}/{len(miss)}），本次降级 sparse")
                 return None

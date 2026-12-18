@@ -1,0 +1,417 @@
+{
+  "n_queries": 12,
+  "n_resolvable": 12,
+  "recall@5": 1.0,
+  "recall@10": 1.0,
+  "mrr": 0.8819,
+  "nDCG@5": 0.8275,
+  "rerank_model": "offline-keyword",
+  "rows": [
+    {
+      "query": "What optimizer hyperparameters are used for training?",
+      "resolvable": true,
+      "gold_pages": [
+        7
+      ],
+      "hits_top5": [
+        {
+          "page": 7,
+          "score": 0.032
+        },
+        {
+          "page": 8,
+          "score": 0.025
+        },
+        {
+          "page": 14,
+          "score": 0.021
+        },
+        {
+          "page": 4,
+          "score": 0.013
+        },
+        {
+          "page": 10,
+          "score": 0.013
+        }
+      ],
+      "recall@5": 1,
+      "recall@10": 1,
+      "mrr": 1.0,
+      "nDCG@5": 1.0
+    },
+    {
+      "query": "What is the warmup_steps value?",
+      "resolvable": true,
+      "gold_pages": [
+        7
+      ],
+      "hits_top5": [
+        {
+          "page": 15,
+          "score": 0.029
+        },
+        {
+          "page": 14,
+          "score": 0.026
+        },
+        {
+          "page": 7,
+          "score": 0.041
+        },
+        {
+          "page": 3,
+          "score": 0.034
+        },
+        {
+          "page": 4,
+          "score": 0.033
+        }
+      ],
+      "recall@5": 1,
+      "recall@10": 1,
+      "mrr": 0.3333,
+      "nDCG@5": 0.5
+    },
+    {
+      "query": "How many identical layers are stacked in encoder and decoder?",
+      "resolvable": true,
+      "gold_pages": [
+        3
+      ],
+      "hits_top5": [
+        {
+          "page": 3,
+          "score": 0.046
+        },
+        {
+          "page": 5,
+          "score": 0.053
+        },
+        {
+          "page": 7,
+          "score": 0.029
+        },
+        {
+          "page": 9,
+          "score": 0.027
+        },
+        {
+          "page": 6,
+          "score": 0.024
+        }
+      ],
+      "recall@5": 1,
+      "recall@10": 1,
+      "mrr": 1.0,
+      "nDCG@5": 1.0
+    },
+    {
+      "query": "How many attention heads does the model use?",
+      "resolvable": true,
+      "gold_pages": [
+        7,
+        9,
+        13,
+        14,
+        15
+      ],
+      "hits_top5": [
+        {
+          "page": 9,
+          "score": 0.034
+        },
+        {
+          "page": 7,
+          "score": 0.036
+        },
+        {
+          "page": 5,
+          "score": 0.047
+        },
+        {
+          "page": 5,
+          "score": 0.041
+        },
+        {
+          "page": 6,
+          "score": 0.034
+        }
+      ],
+      "recall@5": 1,
+      "recall@10": 1,
+      "mrr": 1.0,
+      "nDCG@5": 0.5531
+    },
+    {
+      "query": "How is positional encoding computed?",
+      "resolvable": true,
+      "gold_pages": [
+        6
+      ],
+      "hits_top5": [
+        {
+          "page": 6,
+          "score": 0.038
+        },
+        {
+          "page": 9,
+          "score": 0.022
+        },
+        {
+          "page": 9,
+          "score": 0.021
+        },
+        {
+          "page": 6,
+          "score": 0.021
+        },
+        {
+          "page": 6,
+          "score": 0.018
+        }
+      ],
+      "recall@5": 1,
+      "recall@10": 1,
+      "mrr": 1.0,
+      "nDCG@5": 1.0
+    },
+    {
+      "query": "What is label smoothing regularization?",
+      "resolvable": true,
+      "gold_pages": [
+        8
+      ],
+      "hits_top5": [
+        {
+          "page": 8,
+          "score": 0.025
+        },
+        {
+          "page": 15,
+          "score": 0.015
+        },
+        {
+          "page": 14,
+          "score": 0.015
+        },
+        {
+          "page": 3,
+          "score": 0.011
+        },
+        {
+          "page": 6,
+          "score": 0.009
+        }
+      ],
+      "recall@5": 1,
+      "recall@10": 1,
+      "mrr": 1.0,
+      "nDCG@5": 1.0
+    },
+    {
+      "query": "Which GPUs were used for training?",
+      "resolvable": true,
+      "gold_pages": [
+        2,
+        7,
+        8
+      ],
+      "hits_top5": [
+        {
+          "page": 8,
+          "score": 0.04
+        },
+        {
+          "page": 7,
+          "score": 0.033
+        },
+        {
+          "page": 8,
+          "score": 0.036
+        },
+        {
+          "page": 7,
+          "score": 0.031
+        },
+        {
+          "page": 2,
+          "score": 0.024
+        }
+      ],
+      "recall@5": 1,
+      "recall@10": 1,
+      "mrr": 1.0,
+      "nDCG@5": 1.0
+    },
+    {
+      "query": "What is the maximum path length for self-attention?",
+      "resolvable": true,
+      "gold_pages": [
+        6,
+        7
+      ],
+      "hits_top5": [
+        {
+          "page": 6,
+          "score": 0.069
+        },
+        {
+          "page": 7,
+          "score": 0.048
+        },
+        {
+          "page": 6,
+          "score": 0.055
+        },
+        {
+          "page": 6,
+          "score": 0.053
+        },
+        {
+          "page": 8,
+          "score": 0.036
+        }
+      ],
+      "recall@5": 1,
+      "recall@10": 1,
+      "mrr": 1.0,
+      "nDCG@5": 1.0
+    },
+    {
+      "query": "What beam search parameters are used for decoding?",
+      "resolvable": true,
+      "gold_pages": [
+        8,
+        9
+      ],
+      "hits_top5": [
+        {
+          "page": 8,
+          "score": 0.028
+        },
+        {
+          "page": 9,
+          "score": 0.021
+        },
+        {
+          "page": 9,
+          "score": 0.024
+        },
+        {
+          "page": 14,
+          "score": 0.021
+        },
+        {
+          "page": 4,
+          "score": 0.013
+        }
+      ],
+      "recall@5": 1,
+      "recall@10": 1,
+      "mrr": 1.0,
+      "nDCG@5": 1.0
+    },
+    {
+      "query": "What is byte-pair encoding used for?",
+      "resolvable": true,
+      "gold_pages": [
+        7,
+        9
+      ],
+      "hits_top5": [
+        {
+          "page": 7,
+          "score": 0.016
+        },
+        {
+          "page": 7,
+          "score": 0.015
+        },
+        {
+          "page": 14,
+          "score": 0.022
+        },
+        {
+          "page": 6,
+          "score": 0.021
+        },
+        {
+          "page": 15,
+          "score": 0.019
+        }
+      ],
+      "recall@5": 1,
+      "recall@10": 1,
+      "mrr": 1.0,
+      "nDCG@5": 0.6131
+    },
+    {
+      "query": "Which convolutional baselines are compared against?",
+      "resolvable": true,
+      "gold_pages": [
+        2,
+        8
+      ],
+      "hits_top5": [
+        {
+          "page": 9,
+          "score": 0.024
+        },
+        {
+          "page": 7,
+          "score": 0.015
+        },
+        {
+          "page": 1,
+          "score": 0.01
+        },
+        {
+          "page": 2,
+          "score": 0.01
+        },
+        {
+          "page": 10,
+          "score": 0.008
+        }
+      ],
+      "recall@5": 1,
+      "recall@10": 1,
+      "mrr": 0.25,
+      "nDCG@5": 0.2641
+    },
+    {
+      "query": "What is residual dropout?",
+      "resolvable": true,
+      "gold_pages": [
+        8
+      ],
+      "hits_top5": [
+        {
+          "page": 8,
+          "score": 0.027
+        },
+        {
+          "page": 3,
+          "score": 0.024
+        },
+        {
+          "page": 15,
+          "score": 0.021
+        },
+        {
+          "page": 14,
+          "score": 0.02
+        },
+        {
+          "page": 3,
+          "score": 0.011
+        }
+      ],
+      "recall@5": 1,
+      "recall@10": 1,
+      "mrr": 1.0,
+      "nDCG@5": 1.0
+    }
+  ]
+}

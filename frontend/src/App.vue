@@ -90,6 +90,10 @@
 
           <div class="chat-body" ref="chatBody">
             <div class="msg" :class="m.role" v-for="(m, i) in agentMsgs" :key="i">
+              <div v-if="m.role === 'assistant' && m.plan && m.plan.steps && m.plan.steps.length" class="plan-box">
+                <span class="plan-title">🧭 计划</span>
+                <span v-for="(s, si) in m.plan.steps" :key="si" class="plan-step">{{ si + 1 }}. {{ s.tool }}</span>
+              </div>
               <div v-if="m.role === 'assistant' && m.steps && m.steps.length" class="agent-steps">
                 <span v-for="(s, si) in m.steps" :key="si" class="astp">
                   <span class="astp-n">{{ si + 1 }}</span>{{ s.action }}
@@ -99,6 +103,14 @@
               <div class="bubble">
                 <span v-if="m.role === 'assistant' && m.toolLabel" class="tool-tag">{{ m.toolLabel }}</span>
                 {{ m.text }}
+              </div>
+              <div v-if="m.role === 'assistant' && m.critic" class="agent-critic">
+                🤖 Critic 校验
+                <span class="conf" :class="m.critic.status==='fail' ? 'c低' : (m.critic.status==='warn' ? 'c中' : 'c高')">
+                  {{ m.critic.status==='fail' ? '未通过' : (m.critic.status==='warn' ? '存疑' : '通过') }}
+                </span>
+                <span v-if="m.critic.revision_rounds"> · 已自动重答</span>
+                <span v-if="m.critic.issues && m.critic.issues.length"> · {{ m.critic.issues[0].detail }}</span>
               </div>
               <button v-if="m.role === 'assistant' && m.jump" class="jump-btn" @click="switchView(m.jump)">前往使用 →</button>
             </div>
@@ -131,6 +143,20 @@
         </div>
 
         <div class="notice" v-if="dedupNotice">{{ dedupNotice }}</div>
+        <div class="dedup-box" v-if="dedupMeta">
+          <div class="dedup-diff" v-if="dedupDiff && dedupDiff.stats">
+            <b>版本差异摘要：</b>正文相似度 {{ dedupDiff.stats.body_similarity }} · 段落 +{{ dedupDiff.stats.added }} / -{{ dedupDiff.stats.removed }} / ~{{ dedupDiff.stats.modified }} · 参考文献 {{ dedupDiff.stats.refs_before }} → {{ dedupDiff.stats.refs_after }}
+            <div class="dedup-abs" v-if="(dedupDiff.abstract_changes||[]).length">
+              摘要变更：{{ clip(dedupDiff.abstract_changes[0].before, 60) }} → {{ clip(dedupDiff.abstract_changes[0].after, 60) }}
+            </div>
+          </div>
+          <div class="dedup-diff" v-else>正在计算版本差异…</div>
+          <div class="dedup-actions">
+            <button class="btn small" @click="decideVersion('keep')">保留当前版</button>
+            <button class="btn small" @click="decideVersion('overwrite')">覆盖当前版（用库中版）</button>
+            <button class="btn small" @click="decideVersion('keep_both')">都保留</button>
+          </div>
+        </div>
 
         <div class="drop-tip" @dragover.prevent @drop.prevent="onDrop">📂 拖拽 PDF 到此处，或点击右上角上传（支持批量、自动 OCR / 去重）</div>
 
@@ -141,7 +167,7 @@
             <span class="up-name">{{ t.name }}</span>
             <span class="up-track"><span class="up-fill" :class="'st'+t.status" :style="{ width: (t.progress||0) + '%' }"></span></span>
             <span class="up-pct">{{ t.progress || 0 }}%</span>
-            <span class="up-st" :class="t.status">{{ t.status==='done' ? '✔ 完成' : (t.status==='error' ? '✘ 失败' : '解析中…') }}</span>
+            <span class="up-st" :class="t.status">{{ t.status==='done' ? '✔ 完成' : (t.status==='error' ? '✘ 失败' : (t.stage || '解析中…')) }}</span>
           </div>
         </div>
 
@@ -164,7 +190,7 @@
             </div>
             <div class="pc-meta">
               <span>{{ p.filename }}</span><span>{{ p.page_count }} 页</span>
-              <span v-if="p.used_ocr" class="badge ocr">OCR</span><span v-else class="badge">矢量</span>
+              <span v-if="isOcr(p)" class="badge ocr">OCR</span><span v-else class="badge">矢量</span>
             </div>
             <div class="pc-actions">
               <button class="btn small" @click="showParse(p.id)">细粒度解析</button>
@@ -201,6 +227,23 @@
           </div>
           <div v-if="parseTab==='表格'">
             <div v-for="(t,i) in parse.tables.slice(0,5)" :key="i"><div class="tbl-caption">p{{ t.page }}</div><table class="tbl"><tr v-for="(row,ri) in t.data" :key="ri"><td v-for="(c,ci) in row" :key="ci">{{ c }}</td></tr></table></div>
+          </div>
+          <div v-if="parseTab==='图表'">
+            <div v-if="(parse.figures||[]).length || (parse.table_captions||[]).length">
+              <div v-for="(f,i) in (parse.figures||[]).slice(0,20)" :key="'f'+i" class="fig-row">
+                <span class="fig-tag">图</span> <b>{{ f.caption || f.text || 'Figure' }}</b> <em>p{{ f.page }}</em>
+              </div>
+              <div v-for="(t,i) in (parse.table_captions||[]).slice(0,20)" :key="'t'+i" class="fig-row">
+                <span class="fig-tag tbl">表</span> <b>{{ t.caption || t.text || 'Table' }}</b> <em>p{{ t.page }}</em>
+              </div>
+            </div>
+            <div v-else class="hr-loading-body">未抽取到图表题注</div>
+            <div v-if="(parse.images||[]).length" class="fig-thumbs">
+              <div v-for="(im,i) in parse.images.slice(0,12)" :key="'im'+i" class="fig-thumb">
+                <img :src="'/api/papers/' + parsePid + '/figure/' + i" :alt="'第' + im.page + '页图像'" loading="lazy" />
+                <span>p{{ im.page }} · {{ Math.round(im.width) }}×{{ Math.round(im.height) }}</span>
+              </div>
+            </div>
           </div>
           <div v-if="parseTab==='参考文献'"><ol class="refs"><li v-for="r in parse.references.slice(0,20)" :key="r.idx">[{{r.idx}}] {{ r.text }}</li></ol></div>
         </div>
@@ -243,11 +286,23 @@
             <span class="conf" :class="qaVerify.status==='fail' ? 'c低' : (qaVerify.status==='warn' ? 'c中' : 'c高')">{{ qaVerify.status==='fail' ? '未通过' : (qaVerify.status==='warn' ? '存疑' : '通过') }}</span>
             · {{ qaVerify.reason }}
           </div>
+          <div class="qa-conf" v-if="qaCritic && (qaCritic.status==='warn' || qaCritic.status==='fail')">
+            🤖 Critic 校验
+            <span class="conf" :class="qaCritic.status==='fail' ? 'c低' : 'c中'">{{ qaCritic.status==='fail' ? '未通过' : '存疑' }}</span>
+            <ul class="critic-issues" v-if="qaCritic.issues && qaCritic.issues.length">
+              <li v-for="(it,i) in qaCritic.issues" :key="i"><b>[{{ it.code }}]</b> {{ it.detail }}</li>
+            </ul>
+          </div>
           <div class="bubble">
             <div class="bubble-tools">
               <button class="copy-btn" @click="copyText(qaStreamText || qaAnswer)">📋 复制</button>
             </div>
-            {{ qaStreamText || qaAnswer }}
+            <div v-html="renderRich(qaStreamText || qaAnswer)"></div>
+          </div>
+          <div class="qa-fb">
+            <button class="fb-btn" :class="{active: qaFeedback==='up'}" @click="rateQA(1)">👍 有帮助</button>
+            <button class="fb-btn" :class="{active: qaFeedback==='down'}" @click="rateQA(-1)">👎 需改进</button>
+            <span class="fb-done" v-if="qaFeedback">已反馈，用于优化检索排序</span>
           </div>
           <div v-if="qaSources.length" class="sources">
             <div class="src-title">📌 原文溯源锚点（{{ qaSources.length }}）</div>
@@ -296,7 +351,7 @@
             <div v-for="p in papers" :key="p.id" class="rw-item" @click="gotoReadPaper(p.id)">
               <span class="rw-file">{{ p.filename }}</span>
               <span class="rw-name">{{ p.title }}</span>
-              <span class="rw-meta">{{ p.page_count }} 页 · {{ p.used_ocr ? '扫描件' : '矢量版' }}</span>
+              <span class="rw-meta">{{ p.page_count }} 页 · {{ isOcr(p) ? '扫描件' : '矢量版' }}</span>
               <span class="rw-go">开始阅读 →</span>
             </div>
           </div>
@@ -333,39 +388,58 @@
           <div class="read-layout">
             <div class="read-toc">
               <div class="toc-title">📑 目录导航</div>
-              <div v-for="h in tocEntries" :key="h.page" class="toc-item" :class="{cur: h.page===readPage}" @click="gotoPage(h.page)">
+              <div v-for="(h, hi) in tocEntries" :key="hi" class="toc-item" :class="[{cur: h.page===readPage}, 'lv' + (h.level || 1)]" @click="gotoPage(h.page)">
                 <span class="toc-idx">{{ h.page }}</span>
                 <span class="toc-t">{{ h.title || "概览生成中…" }}</span>
               </div>
               <div class="toc-empty" v-if="!tocEntries.length">尚未读取论文页信息</div>
             </div>
-            <div class="read-main">
+            <div class="read-main" @mouseup="onReadMouseUp" @click="onReadClick">
               <div class="read-toolbar">
                 <button class="btn small" @click="prevPage">← 上一页</button>
                 <span>第 {{ readPage }} / {{ readData.total_pages }} 页</span>
                 <button class="btn small" @click="nextPage">下一页 →</button>
                 <span class="mode-toggle">
                   <button class="btn small" :class="{active: mode==='single'}" @click="mode='single'">原文</button>
+                  <button class="btn small" :class="{active: mode==='pdf'}" @click="mode='pdf'">原版PDF</button>
                   <button class="btn small" :class="{active: mode==='dual'}" @click="mode='dual'">中英对照</button>
                 </span>
+                <label class="sync-tgl"><input type="checkbox" v-model="syncScroll" /> 联动滚动</label>
               </div>
               <div class="dual" v-if="mode==='dual'">
-                <div class="col en"><div class="col-label">原文（EN）</div><div class="col-body paper-text" :style="{ fontSize: fontSize+'px' }">
-                  <p v-for="(para, pi) in fmtPars(readCurrent)" :key="'en'+pi">{{ para }}</p>
-                </div></div>
-                <div class="col zh"><div class="col-label">译文（ZH）</div><div class="col-body paper-text" :style="{ fontSize: fontSize+'px' }">
-                  <template v-if="readTranslated">
-                    <p v-for="(para, pi) in fmtPars(cleanMd(readTranslated))" :key="'zh'+pi">{{ para }}</p>
-                  </template>
-                  <template v-else>
-                    <span v-if="translating">翻译中…</span>
-                    <button v-else class="btn small translate-inline" @click="translatePage">📝 翻译本页（中英对照）</button>
-                  </template>
-                </div></div>
+                <div class="col en"><div class="col-label">原文（EN）</div>
+                  <div class="col-body paper-text" ref="enCol" :style="{ fontSize: fontSize+'px' }" @scroll="onEnScroll">
+                    <p v-for="(para, pi) in fmtPars(readCurrent)" :key="'en'+pi" v-html="citeText(para)"></p>
+                  </div>
+                </div>
+                <div class="col zh"><div class="col-label">译文（ZH）</div>
+                  <div class="col-body paper-text" ref="zhCol" :style="{ fontSize: fontSize+'px' }" @scroll="onZhScroll">
+                    <template v-if="readTranslated">
+                      <p v-for="(para, pi) in fmtPars(cleanMd(readTranslated))" :key="'zh'+pi">{{ para }}</p>
+                    </template>
+                    <template v-else>
+                      <span v-if="translating">翻译中…</span>
+                      <button v-else class="btn small translate-inline" @click="translatePage">📝 翻译本页（中英对照）</button>
+                    </template>
+                  </div>
+                </div>
+              </div>
+              <div class="col pdf-col" v-else-if="mode==='pdf'">
+                <PdfReader :src="'/api/papers/' + readPaper + '/file'" />
               </div>
               <div class="col single-body" v-else><div class="col-body paper-text" :style="{ fontSize: fontSize+'px' }">
-                <p v-for="(para, pi) in fmtPars(readCurrent)" :key="'sp'+pi">{{ para }}</p>
+                <p v-for="(para, pi) in fmtPars(readCurrent)" :key="'sp'+pi" v-html="citeText(para)"></p>
               </div></div>
+              <div v-if="showSelPop" class="sel-pop" :style="{ left: selPos.x + 'px', top: (selPos.y + 12) + 'px' }">
+                <div class="sel-pop-head">🈯 划词翻译 <button class="sel-pop-close" @click="closeSelPop">×</button></div>
+                <div class="sel-pop-body">{{ selText }}</div>
+                <div v-if="selTrans" class="sel-pop-trans">{{ selTrans }}</div>
+                <button v-else class="btn small" :disabled="selBusy" @click="translateSelection">{{ selBusy ? "翻译中…" : "翻译选中文字" }}</button>
+              </div>
+              <div v-if="citePop" class="cite-pop" :style="{ left: citePop.x + 'px', top: (citePop.y + 12) + 'px' }">
+                <div class="cite-pop-head">📚 参考文献 [{{ citePop.n }}] <button class="sel-pop-close" @click="citePop = null">×</button></div>
+                <div class="cite-pop-body">{{ citePop.text }}</div>
+              </div>
             </div>
           </div>
         </div>
@@ -446,7 +520,7 @@
             <h4>🧩 边缘衍生论文</h4>
             <ul><li v-for="n in graph.derivative" :key="n.id">{{ n.title }}</li></ul>
             <h4>💡 图例</h4>
-            <p class="legend"><i class="lg-cite"></i>实线=引用关系　<i class="lg-ver"></i>虚线=同源版本（同一 arXiv 编号或标题高度相似）<br/>节点=论文 · 圆圈大小=影响力；拖动可调整布局，滚轮缩放</p>
+            <p class="legend"><i class="lg-cite"></i>实线=引用关系　<i class="lg-ver"></i>虚线=同源版本（同一 arXiv 编号或标题高度相似）<br/>节点=论文 · 金色=基石 / 蓝色=衍生 / 灰蓝=其他 · 圆圈大小=PageRank；悬停看年份/会议/中介中心性，拖动可调整布局，滚轮缩放</p>
           </div>
         </div>
         <div class="empty" v-if="!graph.nodes.length">上传 ≥2 篇有引用关系的论文后可生成引用图谱</div>
@@ -454,6 +528,80 @@
           <h4>领域简短综述</h4><p>{{ summaryText }}</p>
           <h4>前沿探索（Future Work 提炼）</h4><pre>{{ futureText }}</pre>
         </div>
+      </section>
+
+      <!-- ===== 模块七 创新闭环 ===== -->
+      <section v-else-if="view === 'insight'" class="panel">
+        <div class="panel-head">
+          <h2><span class="m-ico" style="background:linear-gradient(135deg,#e8f7ff,#d6e8ff)">✨</span> 创新闭环 · 版本演进 → Future Work → 图谱定位</h2>
+          <div class="head-right">
+            <button class="btn small" @click="exportInsight">⬇ 导出报告</button>
+            <button class="btn small" :disabled="insight.loading" @click="loadInsight">{{ insight.loading ? "生成中…" : "刷新" }}</button>
+          </div>
+        </div>
+        <div v-if="insight.error" class="insight-error">⚠ {{ insight.error }}（点右上「刷新」重试）</div>
+        <div class="insight-row">
+          <div class="widget insight-card">
+            <div class="widget-title">🔄 版本演进</div>
+            <div v-if="insight.diff && insight.diff.stats">
+              <p>正文相似度 <b>{{ insight.diff.stats.body_similarity }}</b> · 段落 +{{ insight.diff.stats.added }} / -{{ insight.diff.stats.removed }} / ~{{ insight.diff.stats.modified }}</p>
+              <p>参考文献 {{ insight.diff.stats.refs_before }} → {{ insight.diff.stats.refs_after }}（+{{ insight.diff.stats.refs_added }} / -{{ insight.diff.stats.refs_removed }}）</p>
+              <div v-for="(c,i) in (insight.diff.abstract_changes||[]).slice(0,2)" :key="i" class="insight-note">
+                摘要：{{ clip(c.before, 130) }} <span class="insight-arrow">→</span> {{ clip(c.after, 130) }}
+              </div>
+            </div>
+            <div v-else class="hr-loading-body">需要两篇同题论文（如 v1/v7）才能对比</div>
+          </div>
+          <div class="widget insight-card">
+            <div class="widget-title">🧭 Future Work 面板</div>
+            <p>共抽出 <b>{{ insight.ideas.length }}</b> 条原子 idea</p>
+            <div class="chip-row">
+              <span v-for="(v,k) in (insight.stats.by_category||{})" :key="k" class="pill">{{ k }} {{ v }}</span>
+            </div>
+            <div class="insight-sub">按类别分布 · 仍开放</div>
+            <div v-for="(it,i) in (insight.ideas||[]).slice(0,4)" :key="'m'+i" class="idea-mini">
+              <span class="idea-tag">{{ it.category }}</span><span class="idea-mini-text">{{ clip(it.text, 92) }}</span>
+            </div>
+          </div>
+          <div class="widget insight-card">
+            <div class="widget-title">🕸 图谱定位</div>
+            <div v-if="insight.graph">
+              <p>论文节点 <b>{{ (insight.graph.nodes||[]).length }}</b> · 关系边 <b>{{ (insight.graph.links||[]).length }}</b></p>
+              <div class="insight-sub">基石论文（PageRank）</div>
+              <div v-for="n in (insight.graph.cornerstone||[]).slice(0,3)" :key="'c'+n.id" class="idea-mini">
+                <span class="idea-mini-text">🏛 {{ clip(n.title, 46) }}</span><em>PR {{ typeof n.pagerank === 'number' ? n.pagerank.toFixed(3) : (n.pagerank || '—') }}</em>
+              </div>
+              <div v-for="n in (insight.graph.derivative||[]).slice(0,3)" :key="'d'+n.id" class="idea-mini">
+                <span class="idea-mini-text">🌱 衍生：{{ clip(n.title, 46) }}</span>
+              </div>
+            </div>
+            <div v-else class="hr-loading-body">暂无图谱</div>
+          </div>
+        </div>
+        <div class="widget" v-if="(insight.ideas||[]).length">
+          <div class="widget-title">🧠 全部 Future Work 原子面板（{{ insight.ideas.length }}）</div>
+          <div v-for="(it,i) in insight.ideas.slice(0,40)" :key="i" class="idea-wrap">
+            <div class="idea-row">
+              <span class="idea-tag">{{ it.category }}</span>
+              <span class="idea-text">{{ it.text }}</span>
+              <span class="idea-doc">{{ it.doc_title }}</span>
+              <button class="idea-solve-btn" @click="solveIdea(it, i)">🔍 谁解决</button>
+            </div>
+            <div v-if="ideaSolve[i]" class="idea-solve-box">
+              <span v-if="ideaSolve[i].loading">正在 arXiv 检索可能解决它的论文…</span>
+              <span v-else-if="ideaSolve[i].error">{{ ideaSolve[i].error }}</span>
+              <template v-else>
+                <div v-for="(c,j) in ideaSolve[i].items" :key="j" class="idea-cand">
+                  <a :href="c.url" target="_blank" rel="noopener">{{ c.title }}</a>
+                  <em v-if="c.published"> · {{ String(c.published).slice(0, 10) }}</em>
+                  <span v-if="c.reproducible" class="idea-repro">含开源代码</span>
+                </div>
+                <div v-if="!ideaSolve[i].items.length">未找到候选（可换个关键词或稍后重试）</div>
+              </template>
+            </div>
+          </div>
+        </div>
+        <div class="insight-flow">版本 diff 量化「演进」 → Future Work 抽取「方向」 → 图谱定位「谁在影响谁」 → 仍需人工/arXiv 判定「谁解决了」</div>
       </section>
 
       <!-- ===== 模块六 写作Copilot ===== -->
@@ -555,8 +703,11 @@
 </template>
 
 <script>
+import PdfReader from "./components/PdfReader.vue";
+
 export default {
   name: "ResearchAssistant",
+  components: { PdfReader },
   data() {
     return {
       view: "home",
@@ -567,7 +718,8 @@ export default {
         { key: "read", name: "双语阅读", ico: "📖" },
         { key: "search", name: "检索追踪", ico: "🔍" },
         { key: "graph", name: "引用图谱", ico: "🕸" },
-        { key: "write", name: "写作Copilot", ico: "✍️" }
+        { key: "write", name: "写作Copilot", ico: "✍️" },
+        { key: "insight", name: "创新闭环", ico: "✨" }
       ],
       modHint: {
         library: "上传 / OCR / 去重",
@@ -575,7 +727,8 @@ export default {
         read: "中英对照",
         search: "arXiv 检索",
         graph: "基石 / 综述",
-        write: "框架 / 可视化"
+        write: "框架 / 可视化",
+        insight: "版本 · 未来 · 图谱"
       },
       capCards: [
         { key: "library", ico: "📁", title: "文献库", sub: "上传 · OCR · 去重" },
@@ -591,7 +744,9 @@ export default {
         { key: "review", name: "自动写综述", ico: "📝" },
         { key: "trans", name: "翻译标题", ico: "🌐" },
         { key: "arxiv", name: "arXiv最新", ico: "🔍" },
-        { key: "graph", name: "引用图谱", ico: "🕸" }
+        { key: "graph", name: "引用图谱", ico: "🕸" },
+        { key: "diff", name: "版本对比", ico: "🔄" },
+        { key: "ideas", name: "未来方向", ico: "🧭" }
       ],
       homeAction: "", homeResult: "", homeBusy: false, homeActionTitle: "", homeSelectedPid: "",
       homePresets: ["帮我解析这篇论文", "生成引用图谱", "写一篇综述", "对比 BERT 与 Transformer"],
@@ -619,11 +774,16 @@ export default {
       // 文献相关状态集中一组：papers 是后端 meta 的镜像；uploadTasks 只记本次会话的
       // 解析进度，不落盘——刷新后进度条消失是预期行为，服务端 TASKS 才是唯一事实来源。
       papers: [], dedupNotice: "", uploading: false, uploadTasks: [],
-      parse: null, parseTab: "标题树", parseTabs: ["标题树", "公式", "表格", "参考文献"],
-      qaQuery: "", qaAnswer: "", qaStreamText: "", qaSources: [], qaScope: [], qaLoading: false, qaConfidence: "", qaVerify: null,
+      dedupMeta: null, dedupDiff: null,
+      parse: null, parsePid: "", parseTab: "标题树", parseTabs: ["标题树", "公式", "表格", "图表", "参考文献"],
+      qaQuery: "", qaAnswer: "", qaStreamText: "", qaSources: [], qaScope: [], qaLoading: false, qaConfidence: "", qaVerify: null, qaCritic: null, qaFeedback: "",
       readPaper: "", readData: null, readPage: 1, readCurrent: "", readTranslated: "", mode: "single", translating: false, fontSize: 14, readJump: 1, pageSums: [],
+      selText: "", selTrans: "", selPos: { x: 0, y: 0 }, selBusy: false, showSelPop: false,
+      readRefs: [], citePop: null, syncScroll: true, syncing: false,
       searchQuery: "", searchResults: [], searchLoading: false, searchError: "",
       graph: { nodes: [], links: [], cornerstone: [], derivative: [] },
+      insight: { loading: false, diff: null, ideas: [], stats: {}, graph: null, error: "" },
+      ideaSolve: {},
       summaryText: "", futureText: "",
       writeTab: "frame", writeTabs: [
         { key: "frame", name: "论文框架", ico: "📝" },
@@ -639,15 +799,19 @@ export default {
   },
   computed: {
     totalPages() { return this.papers.reduce((s, p) => s + (p.page_count || 0), 0); },
-    ocrCount() { return this.papers.filter(p => p.used_ocr).length; },
+    ocrCount() { return this.papers.filter(p => this.isOcr(p)).length; },
     dedupCount() { return this.dedupNotice ? 1 : 0; },
     maxPages() { return this.papers.reduce((m, p) => Math.max(m, p.page_count || 0), 0); },
     avgPages() { return this.papers.length ? Math.round(this.totalPages / this.papers.length) : 0; },
-    // 目录改为「每页一条概览」：概览未返回时先按页占位，不再堆几百个章节
+    // 目录优先用解析出的真实标题树（real_page）；没有标题树时退回每页概览
     tocEntries() {
-      if (this.pageSums.length) return this.pageSums.map(s => ({ page: s.page, title: s.summary }));
+      const hs = this.filteredHeadings;
+      if (hs.length) {
+        return hs.map(h => ({ page: h.real_page || h.page || 1, title: h.title, level: h.level || 1 }));
+      }
+      if (this.pageSums.length) return this.pageSums.map(s => ({ page: s.page, title: s.summary, level: 1 }));
       const total = (this.readData && this.readData.total_pages) || 0;
-      return Array.from({ length: total }, (_, i) => ({ page: i + 1, title: "" }));
+      return Array.from({ length: total }, (_, i) => ({ page: i + 1, title: "", level: 1 }));
     },
     filteredHeadings() {
       return ((this.readData && this.readData.headings) || []).filter(h => {
@@ -671,11 +835,11 @@ export default {
     }
   },
   methods: {
-    switchView(k) { this.view = k; if (k === "graph") this.$nextTick(() => this.renderGraph()); },
+    switchView(k) { this.view = k; if (k === "graph") this.$nextTick(() => this.renderGraph()); if (k === "insight") this.loadInsight(); },
     async runAction(key) {
       if (this.homeBusy) return;
       this.homeAction = key; this.homeResult = "…"; this.homeBusy = true;
-      const titles = { summary:"📖 一句话总结", roadmap:"💡 研究路线图", review:"📝 自动写综述", trans:"🌐 标题翻译", arxiv:"🔍 arXiv 最新相关论文", graph:"🕸 引用图谱概览" };
+      const titles = { summary:"📖 一句话总结", roadmap:"💡 研究路线图", review:"📝 自动写综述", trans:"🌐 标题翻译", arxiv:"🔍 arXiv 最新相关论文", graph:"🕸 引用图谱概览", diff:"🔄 版本对比", ideas:"🧭 未来方向" };
       this.homeActionTitle = titles[key] || "";
       const pidList = this.homeSelectedPid ? [this.homeSelectedPid] : this.papers.map(p => p.id);
       try {
@@ -702,6 +866,29 @@ export default {
           const r = await this.api("/graph");
           if (r.empty) this.homeResult = "还没入库论文，先去文献库上传 PDF～";
           else this.homeResult = `节点：<b>${r.nodes.length}</b> 个论文<br/>引用关系：<b>${r.links.length}</b> 条边<br/>基石论文：<b>${(r.cornerstone||[]).map(n=>n.title).slice(0,3).join("、")||"无"}</b>`;
+        } else if (key === "diff") {
+          const ids = this.papers.map(p => p.id);
+          if (ids.length < 2) { this.homeResult = "至少需要两篇论文（如 v1 与 v7）才能对比版本差异"; }
+          else {
+            const r = await this.api("/papers/" + ids[0] + "/diff/" + ids[1]);
+            const st = r.stats || {};
+            const lines = [`<b>正文相似度 ${st.body_similarity ?? "-"}</b> · 新增 ${st.added} · 删除 ${st.removed} · 修改 ${st.modified} · 参考文献 ${st.refs_before}→${st.refs_after}`];
+            (r.abstract_changes || []).slice(0, 4).forEach(c => {
+              lines.push(`<span style="color:#b02a37">[摘要·${c.type}]</span> ${this.esc(c.before || "")} → ${this.esc(c.after || "")}`);
+            });
+            (r.refs_added || []).slice(0, 3).forEach(x => lines.push(`<span style="color:#1a7f37">+ 新增文献</span> ${this.esc(x.text || "")}`));
+            this.homeResult = lines.join("<br/>");
+          }
+        } else if (key === "ideas") {
+          const pid = this.homeSelectedPid || (this.papers[0] && this.papers[0].id);
+          if (!pid) { this.homeResult = "先上传论文"; }
+          else {
+            const r = await this.api("/papers/" + pid + "/future-work");
+            const ideas = r.ideas || [];
+            this.homeResult = ideas.length
+              ? ideas.map((x,i)=>`<b>${i+1}. ${this.esc(x.text)}</b> <span style="color:#888">（${this.esc(x.category)} · ${this.esc(x.status)}）</span>`).join("<br/>")
+              : "未抽取到未来方向（该论文结论里没有明确 future work 句）";
+          }
         }
       } catch(e) { this.homeResult = "调用失败："+e; }
       this.homeBusy = false;
@@ -715,6 +902,40 @@ export default {
       try { return JSON.parse(text); } catch { return { msg: text }; }
     },
     copyText(t) { if (navigator.clipboard) navigator.clipboard.writeText(t || ""); },
+    esc(t) { return String(t == null ? "" : t).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;"); },
+    clip(t, n) { const s = String(t == null ? "" : t); return s.length > n ? s.slice(0, n) + "…" : s; },
+    renderRich(t) {
+      if (!t) return "";
+      const katex = typeof window !== "undefined" ? window.katex : null;
+      const re = /\\\[[\s\S]*?\\\]|\\\([\s\S]*?\\\)|\$\$[\s\S]*?\$\$|\$[^$\n]+?\$/g;
+      const parts = [];
+      let last = 0, m;
+      while ((m = re.exec(t)) !== null) {
+        if (m.index > last) parts.push({ type: "text", s: t.slice(last, m.index) });
+        parts.push({ type: "math", s: m[0] });
+        last = m.index + m[0].length;
+      }
+      if (last < t.length) parts.push({ type: "text", s: t.slice(last) });
+      return parts.map(p => {
+        if (p.type === "text") {
+          let s = this.esc(p.s);
+          s = s.replace(/\*\*(.+?)\*\*/g, "<strong>$1</strong>");
+          s = s.replace(/`([^`]+)`/g, "<code>$1</code>");
+          return s.replace(/\n/g, "<br/>");
+        }
+        const raw = p.s;
+        let display = false, tex = raw;
+        if (raw.startsWith("\\[") || raw.startsWith("$$")) { display = true; tex = raw.slice(2, -2); }
+        else if (raw.startsWith("\\(")) { tex = raw.slice(2, -2); }
+        else { tex = raw.slice(1, -1); }
+        if (katex && katex.renderToString) {
+          try { return katex.renderToString(tex, { displayMode: display, throwOnError: false }); }
+          catch (e) { return this.esc(raw); }
+        }
+        return this.esc(raw);
+      }).join("");
+    },
+    isOcr(p) { return p && (p.ocr_ratio != null ? Number(p.ocr_ratio) >= 0.5 : !!p.used_ocr); },
     triggerUpload() { this.$refs.fileInput.click(); },
     async onDrop(e) {
       const files = Array.from(e.dataTransfer.files || []).filter(f => f.name.toLowerCase().endsWith(".pdf"));
@@ -728,14 +949,14 @@ export default {
       e.target.value = "";
     },
     async startUpload(files) {
-      this.uploading = true; this.dedupNotice = "";
+      this.uploading = true; this.dedupNotice = ""; this.dedupMeta = null; this.dedupDiff = null;
       const fd = new FormData();
       files.forEach(f => fd.append("files", f));
       const r = await this.api("/upload", { method: "POST", body: fd });
       const results = r.results || [];
       for (const f of files) {
         const res = results.find(x => x.filename === f.name);
-        if (res && res.ok) this.uploadTasks.push({ name: f.name, pid: res.id, progress: 0, status: "parsing" });
+        if (res && res.ok) this.uploadTasks.push({ name: f.name, pid: res.id, progress: 0, status: "parsing", stage: "" });
       }
       await this.pollUploads();
     },
@@ -744,7 +965,7 @@ export default {
       const p = this.papers.find(x => x.id === id);
       const r = await this.api("/papers/" + id + "/reparse", { method: "POST" });
       if (!r.ok) return alert(r.msg || "重新解析失败");
-      this.uploadTasks.push({ name: (p && p.title) || "重新解析", pid: id, progress: 0, status: "parsing" });
+      this.uploadTasks.push({ name: (p && p.title) || "重新解析", pid: id, progress: 0, status: "parsing", stage: "" });
       await this.pollUploads();
       if (this.readPaper === id) { this.readPage = 1; await this.fetchRead(); await this.fetchPageSums(); this.readTranslated = ""; }
     },
@@ -758,6 +979,7 @@ export default {
           try {
             const st = await this.api("/parse/" + t.pid + "/status");
             t.progress = st.progress || 0;
+            t.stage = st.stage || "";
             if (st.status === "done") { t.status = "done"; t.progress = 100; t.dedup = st.dedup; }
             else if (st.status === "error") { t.status = "error"; t.error = st.error || ""; }
           } catch {}
@@ -765,18 +987,47 @@ export default {
         if (pending()) await new Promise(res => setTimeout(res, 700));
       }
       const dupTask = this.uploadTasks.find(t => t.dedup && t.dedup.notice);
-      if (dupTask) this.dedupNotice = dupTask.dedup.notice;
+      if (dupTask) {
+        this.dedupNotice = dupTask.dedup.notice;
+        this.dedupMeta = {
+          pid: dupTask.pid,
+          other: dupTask.dedup.similar_pid || "",
+          similarTitle: dupTask.dedup.similar_to || ""
+        };
+        await this.loadDedupDiff();
+      }
       this.uploading = false;
       await this.loadPapers();
     },
+    async loadDedupDiff() {
+      const m = this.dedupMeta;
+      if (!m || !m.pid || !m.other) { this.dedupDiff = null; return; }
+      try {
+        const d = await this.api("/papers/" + m.pid + "/diff/" + m.other);
+        this.dedupDiff = d && d.ok !== false ? d : null;
+      } catch (e) { this.dedupDiff = null; }
+    },
+    async decideVersion(action) {
+      const m = this.dedupMeta;
+      if (!m || !m.pid) return;
+      const r = await this.api("/papers/" + m.pid + "/version", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action, other_id: m.other || "" })
+      });
+      if (r && r.ok) {
+        this.dedupNotice = action === "keep" ? "已保留当前版本" : (action === "overwrite" ? "已用库中版本覆盖当前上传" : "已保留两个版本");
+        this.dedupMeta = null; this.dedupDiff = null;
+        await this.loadPapers();
+      }
+    },
     async loadPapers() { const r = await this.api("/papers"); this.papers = r.papers || []; },
     async delPaper(id) { if (!confirm("确认删除该论文？")) return; await this.api("/papers/" + id, { method: "DELETE" }); await this.loadPapers(); },
-    async showParse(id) { this.parseTab = "标题树"; const r = await this.api("/papers/" + id + "/parse"); this.parse = r.ok ? r : null; },
+    async showParse(id) { this.parsePid = id; this.parseTab = "标题树"; const r = await this.api("/papers/" + id + "/parse"); this.parse = r.ok ? r : null; },
     askThis(id, title) { this.view = "qa"; this.qaScope = [id]; this.qaQuery = "请解析这篇论文" + (title ? "《" + title + "》" : "") + "的核心贡献与创新点"; this.$nextTick(() => this.askQA()); },
     toggleQaScope(id) { this.qaScope.includes(id) ? (this.qaScope = this.qaScope.filter(x => x !== id)) : this.qaScope.push(id); },
     askPreset(q) { this.qaQuery = q; this.askQA(); },
     async askQA() {
-      this.qaLoading = true; this.qaAnswer = ""; this.qaStreamText = ""; this.qaSources = []; this.qaConfidence = ""; this.qaVerify = null;
+      this.qaLoading = true; this.qaAnswer = ""; this.qaStreamText = ""; this.qaSources = []; this.qaConfidence = ""; this.qaVerify = null; this.qaCritic = null; this.qaFeedback = "";
       const scope = this.qaScope.length ? this.qaScope : this.papers.map(p => p.id);
       const body = { query: this.qaQuery, paper_ids: scope, top_k: 6 };
       try {
@@ -797,6 +1048,7 @@ export default {
               if (j.sources) this.qaSources = j.sources;
               if (j.confidence) this.qaConfidence = j.confidence;
               if (j.verify) this.qaVerify = j.verify;
+              if (j.critic) this.qaCritic = j.critic;
             } catch {}
           }
         }
@@ -804,11 +1056,11 @@ export default {
         // 流式失败退回同步 /qa：现场网络抖动时宁可慢几秒也要给出答案，
         // 而不是在屏幕上留一条错误——演示中途断掉的流，比慢两秒难解释得多。
         const r = await this.api("/qa", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
-        this.qaAnswer = r.answer || "出错"; this.qaSources = r.sources || []; this.qaConfidence = r.confidence || ""; this.qaVerify = r.verify || null;
+        this.qaAnswer = r.answer || "出错"; this.qaSources = r.sources || []; this.qaConfidence = r.confidence || ""; this.qaVerify = r.verify || null; this.qaCritic = r.critic || null;
       }
       this.qaLoading = false;
     },
-    async loadRead() { if (!this.readPaper) return; this.readPage = 1; this.readJump = 1; await this.fetchRead(); await this.fetchPageSums(); },
+    async loadRead() { if (!this.readPaper) return; this.readPage = 1; this.readJump = 1; await this.fetchRead(); await this.fetchPageSums(); this.loadRefs(); },
     gotoReadPaper(id) { this.readPaper = id; this.loadRead(); },
     changeFont(d) { this.fontSize = Math.min(22, Math.max(12, this.fontSize + d)); },
     jumpToPage() { if (this.readData) this.gotoPage(this.readJump); },
@@ -834,6 +1086,50 @@ export default {
       const r = await this.api("/translate", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ text: this.readCurrent.slice(0, 4000) }) });
       this.translating = false;
       if (r.ok) { this.readTranslated = r.translated; this.mode = "dual"; }
+    },
+    async loadRefs() {
+      if (!this.readPaper) return;
+      const r = await this.api("/papers/" + this.readPaper + "/parse");
+      this.readRefs = (r && r.references) || [];
+    },
+    onReadMouseUp(e) {
+      const sel = window.getSelection ? window.getSelection().toString().trim() : "";
+      if (sel && sel.length > 1 && sel.length < 500) {
+        this.selText = sel; this.selPos = { x: e.clientX, y: e.clientY };
+        this.selTrans = ""; this.selBusy = false; this.showSelPop = true;
+      } else if (!(e.target && e.target.closest && e.target.closest(".sel-pop"))) {
+        this.showSelPop = false;
+      }
+    },
+    async translateSelection() {
+      if (!this.selText || this.selBusy) return;
+      this.selBusy = true; this.selTrans = "";
+      const r = await this.api("/translate", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ text: this.selText }) });
+      this.selBusy = false;
+      this.selTrans = r.translated || r.msg || "翻译失败";
+    },
+    closeSelPop() { this.showSelPop = false; this.selText = ""; this.selTrans = ""; },
+    citeText(t) {
+      if (!t) return "";
+      return this.esc(t).replace(/\[(\d{1,3})\]/g, '<span class="cite" data-n="$1">[$1]</span>');
+    },
+    onReadClick(e) {
+      const el = e.target && e.target.closest ? e.target.closest(".cite") : null;
+      if (!el) return;
+      const n = parseInt(el.getAttribute("data-n"), 10);
+      const ref = this.readRefs.find(r => String(r.idx) === String(n)) || this.readRefs[n - 1];
+      this.citePop = { n, text: ref ? ref.text : "未找到该参考文献条目", x: e.clientX, y: e.clientY };
+    },
+    onEnScroll(e) { this._syncCol(e.target, "en"); },
+    onZhScroll(e) { this._syncCol(e.target, "zh"); },
+    _syncCol(src, side) {
+      if (!this.syncScroll || this.syncing) return;
+      const dstEl = this.$refs[side === "en" ? "zhCol" : "enCol"];
+      if (!dstEl) return;
+      const srcRatio = src.scrollTop / Math.max(1, src.scrollHeight - src.clientHeight);
+      this.syncing = true;
+      dstEl.scrollTop = srcRatio * Math.max(0, dstEl.scrollHeight - dstEl.clientHeight);
+      requestAnimationFrame(() => { this.syncing = false; });
     },
     async doSearch() {
       const q = (this.searchQuery || "").trim();
@@ -865,12 +1161,106 @@ export default {
       const id = m ? m[1] : "";
       return id ? "/api/arxiv/pdf?id=" + encodeURIComponent(id) : (it.pdf || "");
     },
+    async solveIdea(it, i) {
+      this.ideaSolve = { ...this.ideaSolve, [i]: { loading: true, items: [], error: "" } };
+      try {
+        const r = await this.api("/future-work/solve", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ text: it.text, keywords: it.keywords || [], max_results: 3 }) });
+        if (r && r.ok) this.ideaSolve = { ...this.ideaSolve, [i]: { loading: false, items: r.candidates || [], error: "" } };
+        else this.ideaSolve = { ...this.ideaSolve, [i]: { loading: false, items: [], error: (r && r.msg) || "检索失败" } };
+      } catch (e) {
+        this.ideaSolve = { ...this.ideaSolve, [i]: { loading: false, items: [], error: String(e) } };
+      }
+    },
+    exportInsight() {
+      const ins = this.insight || {};
+      let md = "# 科研助手 · 创新闭环报告\n\n";
+      md += "生成时间：" + new Date().toLocaleString() + "\n\n";
+      if (ins.diff && ins.diff.stats) {
+        const s = ins.diff.stats;
+        md += "## 1. 版本演进\n";
+        md += "- 正文相似度：" + s.body_similarity + "\n";
+        md += "- 段落变化：+" + s.added + " / -" + s.removed + " / ~" + s.modified + "\n";
+        md += "- 参考文献：" + s.refs_before + " → " + s.refs_after + "（+" + s.refs_added + " / -" + s.refs_removed + "）\n\n";
+        (ins.diff.abstract_changes || []).slice(0, 3).forEach(c => {
+          md += "- 摘要变更：\n  - 原文：" + (c.before || "") + "\n  - 新版：" + (c.after || "") + "\n";
+        });
+        md += "\n";
+      }
+      if ((ins.ideas || []).length) {
+        md += "## 2. Future Work（仍开放）\n";
+        ins.ideas.forEach((it, i) => { md += (i + 1) + ". [" + it.category + "] " + it.text + "（" + it.doc_title + "）\n"; });
+        md += "\n";
+      }
+      if (ins.graph) {
+        md += "## 3. 引用图谱\n";
+        md += "- 论文节点：" + (ins.graph.nodes || []).length + "，关系边：" + (ins.graph.links || []).length + "\n";
+        (ins.graph.cornerstone || []).slice(0, 5).forEach(n => {
+          md += "- 基石论文：" + n.title + "（PageRank " + n.pagerank + "，中介中心性 " + (n.betweenness == null ? "—" : n.betweenness) + "）\n";
+        });
+        md += "\n";
+      }
+      md += "---\n由「科研助手 Agent v2.0」自动生成，数据来自已入库论文的解析结果，可回溯到原文页码。\n";
+      const blob = new Blob([md], { type: "text/markdown;charset=utf-8" });
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(blob);
+      a.download = "科研助手_创新闭环报告.md";
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(a.href), 3000);
+    },
+    async loadInsight() {
+      const ins = { loading: true, diff: null, ideas: [], stats: {}, graph: null, error: "" };
+      this.insight = ins;
+      const timeout = (p, ms) => Promise.race([p, new Promise((_, rej) => setTimeout(() => rej(new Error("请求超时")), ms))]);
+      try {
+        const papers = this.papers || [];
+        const scope = papers.map(p => p.id);
+        // 版本对比优先取同题两篇（v1/v7）；没有同题就取前两篇
+        let pair = null;
+        for (let i = 0; i < papers.length && !pair; i++) {
+          for (let j = i + 1; j < papers.length; j++) {
+            if (papers[i].title === papers[j].title) { pair = [papers[i].id, papers[j].id]; break; }
+          }
+        }
+        if (!pair && scope.length >= 2) pair = [scope[0], scope[1]];
+        const [g, f, d] = await Promise.allSettled([
+          timeout(this.api("/graph"), 15000),
+          timeout(this.api("/graph/future-scan", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ scope }) }), 15000),
+          pair ? timeout(this.api("/papers/" + pair[0] + "/diff/" + pair[1]), 15000) : Promise.resolve(null),
+        ]);
+        if (g.status === "fulfilled") ins.graph = g.value;
+        if (f.status === "fulfilled" && f.value && f.value.ok) { ins.ideas = f.value.ideas || []; ins.stats = f.value.stats || {}; }
+        if (d.status === "fulfilled" && d.value && d.value.ok !== false) ins.diff = d.value;
+        if (g.status === "rejected" && f.status === "rejected") ins.error = "接口调用失败：" + ((g.reason && g.reason.message) || g.reason);
+      } catch (e) {
+        ins.error = String(e);
+      }
+      ins.loading = false;
+      // 必须赋新对象：ins 与开始时是同一个引用，直接 this.insight = ins 不会触发 Vue 重新渲染
+      this.insight = { ...ins };
+    },
+    async rateQA(v) {
+      const src = this.qaSources[0];
+      const target = (src && (src.title + " p" + src.page)) || this.qaQuery || "qa";
+      try {
+        await this.api("/search/feedback", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ target, value: v, reason: this.qaCritic ? this.qaCritic.status : "" }) });
+        this.qaFeedback = v > 0 ? "up" : "down";
+      } catch (e) { /* ignore */ }
+    },
     async loadGraph() { const r = await this.api("/graph"); this.graph = r; this.$nextTick(() => this.renderGraph()); },
     renderGraph() {
       if (!this.graph.nodes.length || !this.$refs.graphEl) return;
       if (this._graphChart) { this._graphChart.dispose(); }
       const chart = window.echarts.init(this.$refs.graphEl);
-      const nodes = this.graph.nodes.map(n => ({ id: n.id, name: n.title.slice(0, 24), symbolSize: 22 }));
+      const core = new Set((this.graph.cornerstone || []).map(c => c.id));
+      const deriv = new Set((this.graph.derivative || []).map(c => c.id));
+      const maxPr = Math.max(...this.graph.nodes.map(n => n.pagerank || 0), 0.0001);
+      const nodes = this.graph.nodes.map(n => ({
+        id: n.id, name: n.title.slice(0, 24),
+        symbolSize: 16 + 30 * ((n.pagerank || 0) / maxPr),
+        itemStyle: { color: core.has(n.id) ? "#f0b23f" : (deriv.has(n.id) ? "#3aa7d8" : "#7a8fd8") },
+      }));
       // 引用边实线蓝色、同源版本边虚线灰色，一眼能分开
       const links = this.graph.links.map(l => ({
         source: l.source, target: l.target, value: l.type,
@@ -879,7 +1269,16 @@ export default {
           : { type: "solid", color: "#3b6fd4", width: 1.8, curveness: 0.2 }
       }));
       chart.setOption({
-        tooltip: { formatter: p => p.dataType === "node" ? (this.graph.nodes.find(x => x.id === p.data.id) || {}).title || p.data.name : "" },
+        tooltip: { formatter: p => {
+          if (p.dataType !== "node") return "";
+          const x = this.graph.nodes.find(n => n.id === p.data.id) || {};
+          const bits = [x.title || p.data.name];
+          if (x.year) bits.push("年份 " + x.year);
+          if (x.venue) bits.push(x.venue);
+          if (x.pagerank != null) bits.push("PageRank " + Number(x.pagerank).toFixed(3));
+          if (x.betweenness != null) bits.push("中介中心性 " + Number(x.betweenness).toFixed(3));
+          return bits.join("<br/>");
+        } },
         series: [{ type: "graph", layout: "force", roam: true, draggable: true, data: nodes, links,
           label: { show: true, fontSize: 10 }, force: { repulsion: 320, edgeLength: 90 },
           lineStyle: { color: "#99a", curveness: 0.2 }, emphasis: { focus: "adjacency" } }]
@@ -933,12 +1332,17 @@ export default {
       this.agentMsgs.push({ role: "user", text: q });
       this.agentInput = ""; this.agentBusy = true; this.scrollChat();
       // 先占一条 assistant 消息：ReAct 每完成一步就填进来，避免"点了没反应"
-      this.agentMsgs.push({ role: "assistant", text: "正在规划…", toolLabel: "", jump: "", steps: [], streaming: true });
+      this.agentMsgs.push({ role: "assistant", text: "正在规划…", toolLabel: "", jump: "", steps: [], streaming: true, plan: null, critic: null });
       const idx = this.agentMsgs.length - 1;
+      // 先调 Planner，把计划显式展示出来（Plan → ReAct → Critic 的可视化）
+      try {
+        const pr = await this.api("/agent/plan?q=" + encodeURIComponent(q));
+        if (pr && pr.plan) this.agentMsgs[idx].plan = pr.plan;
+      } catch (e) { /* planner 不可用时静默降级 */ }
       try {
         const res = await fetch("/api/agent/chat/stream", {
           method: "POST", headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ query: q, session_id: this.agentSession })
+          body: JSON.stringify({ query: q, session_id: this.agentSession, plan: this.agentMsgs[idx].plan || null })
         });
         if (!res.ok || !res.body) throw new Error("HTTP " + res.status);
         const reader = res.body.getReader(); const dec = new TextDecoder();
@@ -962,6 +1366,7 @@ export default {
               const m = this.agentMsgs[idx];
               m.text = r.answer || r.note || r.msg || "已理解你的需求，请前往对应模块使用。";
               m.toolLabel = this.toolLabel(tool); m.jump = this.toolToView[tool] || "";
+              m.critic = r.critic || null;
               m.streaming = false;
             }
           }
@@ -1202,6 +1607,7 @@ body { font-family: "Microsoft YaHei", "PingFang SC", sans-serif; background: va
 .msg.assistant .bubble { background: #f1f3fa; color: #333; border-bottom-left-radius: 4px; }
 .tool-tag { display: inline-block; background: linear-gradient(120deg,#e8eefc,#efe9fb); color: var(--c1); font-size: 11px; padding: 2px 9px; border-radius: 20px; margin-right: 8px; vertical-align: 1px; }
 .jump-btn { margin-top: 6px; padding: 6px 14px; border: 1px solid #d4ddff; background: #fff; color: var(--c1); border-radius: 9px; font-size: 12px; cursor: pointer; }
+.agent-critic { font-size: 12px; color: #4a5470; margin: 4px 0 6px; }
 .jump-btn:hover { background: #eef1ff; }
 .chat-input { display: flex; gap: 12px; padding: 16px 22px; border-top: 1px solid var(--line); }
 .chat-input input { flex: 1; padding: 12px 15px; border: 1px solid #ccd3e6; border-radius: 11px; font-size: 14px; font-family: inherit; }
@@ -1246,6 +1652,10 @@ body { font-family: "Microsoft YaHei", "PingFang SC", sans-serif; background: va
 .reason { font-size: 12px; color: #b16b1f; margin-top: 8px; background: #fff6ea; padding: 6px 10px; border-radius: 8px; }
 .empty { text-align: center; color: #a7adc4; padding: 50px 0; }
 .notice { background: #fff7e6; border: 1px solid #f3d9a4; color: #a05a12; padding: 12px 16px; border-radius: 10px; margin-bottom: 16px; }
+.dedup-box { background: #f7f9ff; border: 1px solid #dbe3f5; border-radius: 10px; padding: 12px 16px; margin-bottom: 16px; font-size: 12.5px; color: #4a5470; }
+.dedup-diff { line-height: 1.7; }
+.dedup-abs { margin-top: 6px; color: #6a7494; }
+.dedup-actions { margin-top: 8px; display: flex; gap: 8px; flex-wrap: wrap; }
 
 /* 解析 */
 .parse-box { margin-top: 22px; border-top: 1px solid var(--line); padding-top: 18px; }
@@ -1342,6 +1752,8 @@ body { font-family: "Microsoft YaHei", "PingFang SC", sans-serif; background: va
 .tlv3 { margin-left: 28px; font-size: 12px; color: #6a76a2; }
 .toc-item:hover { background: #eef1ff; transform: translateX(2px); }
 .toc-item.cur { background: linear-gradient(120deg,#e8eefc,#f0eafc); color: var(--c1); font-weight: 700; }
+.toc-item.lv2 { padding-left: 22px; }
+.toc-item.lv3 { padding-left: 32px; }
 .toc-item.cur::before { content: ""; position: absolute; left: 0; top: 6px; bottom: 6px; width: 3px; border-radius: 3px; background: linear-gradient(180deg,var(--c1),var(--c2)); }
 .toc-empty { font-size: 12px; color: #a7adc4; padding: 12px 0; text-align: center; }
 .tlv1 { font-weight: 700; }
@@ -1501,4 +1913,149 @@ body { font-family: "Microsoft YaHei", "PingFang SC", sans-serif; background: va
   .side-title, .side-foot, .ni-hint { display: none; }
   .cards-row { grid-template-columns: 1fr; }
 }
+
+/* ===== 阅读增强：引用跳转 / 划词翻译 / 联动滚动 ===== */
+.cite { color: #2b6cb0; cursor: pointer; font-weight: 600; border-bottom: 1px dashed #9bb8e0; }
+.cite:hover { background: #eaf2fb; }
+.sync-tgl { margin-left: 10px; font-size: 12px; color: #555; cursor: pointer; display: inline-flex; align-items: center; gap: 4px; }
+.sel-pop, .cite-pop { position: fixed; z-index: 200; width: 320px; max-width: 92vw; background: #fff; border: 1px solid #d4ddf0; border-radius: 8px; box-shadow: 0 8px 24px rgba(30,50,100,.18); padding: 10px 12px; font-size: 13px; }
+.sel-pop-head, .cite-pop-head { font-weight: 600; color: #1f2a44; margin-bottom: 6px; display: flex; justify-content: space-between; align-items: center; }
+.sel-pop-body { color: #666; max-height: 72px; overflow: auto; margin-bottom: 8px; font-style: italic; }
+.sel-pop-trans { color: #1f2a44; border-top: 1px dashed #e4e9f2; padding-top: 6px; margin-bottom: 6px; }
+.cite-pop-body { color: #333; line-height: 1.5; }
+.sel-pop-close { border: none; background: none; cursor: pointer; font-size: 16px; color: #999; }
+.pdf-col { height: 72vh; min-height: 480px; background: rgba(255,255,255,.35); border: 1px solid rgba(255,255,255,.6); border-radius: 10px; overflow: hidden; padding: 10px; display: flex; flex-direction: column; }
+.pdf-frame { width: 100%; height: 100%; border: none; display: block; }
+/* ===== 创新闭环 ===== */
+.insight-row { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; margin-bottom: 14px; align-items: stretch; }
+.insight-row .widget { margin-bottom: 0; min-height: 200px; max-height: 320px; overflow-y: auto; }
+.insight-row .widget::-webkit-scrollbar { width: 6px; }
+.insight-row .widget::-webkit-scrollbar-thumb { background: rgba(120,140,200,.35); border-radius: 3px; }
+.insight-sub { margin: 10px 0 4px; font-size: 11.5px; color: #8a93b5; }
+.idea-mini { display: flex; align-items: baseline; gap: 6px; padding: 5px 0; border-bottom: 1px dashed rgba(120,140,200,.2); font-size: 12.5px; line-height: 1.5; color: #3a4460; }
+.idea-mini:last-child { border-bottom: none; }
+.idea-mini-text { flex: 1; }
+.idea-mini em { font-style: normal; color: #8a93b5; font-size: 11px; flex-shrink: 0; }
+.insight-note { font-size: 12.5px; color: #4a5470; margin-top: 8px; line-height: 1.6; }
+.insight-arrow { color: var(--c2); }
+.insight-flow { margin-top: 14px; padding: 12px 16px; border-radius: 12px; background: linear-gradient(120deg, rgba(74,91,216,.08), rgba(122,75,216,.08)); border: 1px dashed rgba(74,91,216,.3); font-size: 12.5px; color: #3a4a7a; text-align: center; }
+.insight-error { margin-bottom: 12px; padding: 8px 12px; border-radius: 10px; background: rgba(255, 235, 235, .7); border: 1px solid rgba(220, 120, 120, .35); color: #a44; font-size: 12.5px; }
+.idea-row { display: flex; align-items: flex-start; gap: 10px; padding: 9px 0; border-bottom: 1px dashed rgba(120,140,200,.25); font-size: 13px; }
+.idea-row:last-child { border-bottom: none; }
+.idea-tag { flex-shrink: 0; font-size: 11px; padding: 2px 8px; border-radius: 10px; background: rgba(74,91,216,.12); color: #3f4fa8; }
+.idea-text { flex: 1; line-height: 1.55; }
+.idea-doc { flex-shrink: 0; max-width: 180px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 11.5px; color: #8a93b5; }
+.idea-wrap { border-bottom: 1px dashed rgba(120,140,200,.25); }
+.idea-wrap .idea-row { border-bottom: none; }
+.idea-solve-btn { flex-shrink: 0; border: 1px solid rgba(74,91,216,.3); background: rgba(255,255,255,.6); color: #3a4a9a; border-radius: 12px; padding: 3px 9px; font-size: 11.5px; cursor: pointer; }
+.idea-solve-btn:hover { background: #eef1ff; }
+.idea-solve-box { padding: 4px 0 10px 70px; font-size: 12px; color: #4a5470; line-height: 1.6; }
+.idea-cand a { color: #2b5fb0; text-decoration: none; }
+.idea-cand a:hover { text-decoration: underline; }
+.idea-cand em { color: #8a93b5; font-style: normal; }
+.idea-repro { margin-left: 6px; font-size: 10.5px; color: #2f8a55; background: rgba(47,138,85,.1); border-radius: 8px; padding: 1px 6px; }
+@media (max-width: 900px) { .insight-row { grid-template-columns: 1fr; } }
+
+/* ===== 问答反馈 ===== */
+.qa-fb { display: flex; align-items: center; gap: 8px; margin: 6px 0 10px; }
+.fb-btn { border: 1px solid #d6dcf2; background: rgba(255,255,255,.6); border-radius: 16px; padding: 4px 12px; font-size: 12px; cursor: pointer; color: #4a5470; transition: .18s; }
+.fb-btn:hover { border-color: #aab6f0; background: #f2f5ff; }
+.fb-btn.active { background: linear-gradient(120deg, var(--c1), var(--c2)); color: #fff; border-color: transparent; }
+.fb-done { font-size: 12px; color: #4f8f60; }
+
+/* ===== 解析: 图表题注 ===== */
+.fig-row { padding: 8px 2px; font-size: 13px; border-bottom: 1px dashed rgba(120,140,200,.22); line-height: 1.55; }
+.fig-row:last-child { border-bottom: none; }
+.fig-tag { display: inline-block; font-size: 11px; padding: 1px 7px; border-radius: 8px; background: rgba(122,75,216,.12); color: #5a3fb0; margin-right: 4px; }
+.fig-tag.tbl { background: rgba(58,167,216,.14); color: #1f6f9a; }
+.fig-row em { color: #8a93b5; font-style: normal; font-size: 12px; }
+.fig-thumbs { display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: 10px; margin-top: 10px; }
+.fig-thumb { border: 1px solid rgba(120,140,200,.2); border-radius: 8px; padding: 6px; background: rgba(255,255,255,.45); text-align: center; }
+.fig-thumb img { width: 100%; height: 120px; object-fit: contain; border-radius: 4px; background: #fff; }
+.fig-thumb span { display: block; margin-top: 4px; font-size: 11px; color: #8a93b5; }
+
+/* ===== Agent 计划可视化 ===== */
+.plan-box { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-bottom: 6px; padding: 7px 10px; border-radius: 10px; background: rgba(74,91,216,.07); border: 1px solid rgba(74,91,216,.16); font-size: 12px; color: #3a4a7a; }
+.plan-title { font-weight: 700; color: #33407a; }
+.plan-step { padding: 2px 8px; border-radius: 9px; background: rgba(255,255,255,.7); border: 1px solid rgba(74,91,216,.15); }
+
+/* ===== 液态玻璃主题（Liquid Glass）===== */
+:root {
+  --glass-bg: rgba(255, 255, 255, .52);
+  --glass-bg-strong: rgba(255, 255, 255, .68);
+  --glass-line: rgba(255, 255, 255, .72);
+  --glass-shadow: 0 10px 34px rgba(46, 62, 140, .16), inset 0 1px 0 rgba(255, 255, 255, .95), inset 0 -1px 0 rgba(255, 255, 255, .28);
+}
+html, body { background: #e9edfa; }
+body {
+  background:
+    radial-gradient(1100px 620px at 10% -10%, #dbe4ff 0%, transparent 60%),
+    radial-gradient(900px 560px at 96% 2%, #f0e2ff 0%, transparent 58%),
+    radial-gradient(900px 620px at 58% 112%, #dff4ff 0%, transparent 62%),
+    linear-gradient(180deg, #f1f4ff 0%, #e9edfa 55%, #f1ebfb 100%);
+  background-attachment: fixed;
+}
+body::before, body::after {
+  content: "";
+  position: fixed;
+  width: 58vmax;
+  height: 58vmax;
+  border-radius: 50%;
+  filter: blur(80px);
+  opacity: .55;
+  z-index: 0;
+  pointer-events: none;
+  animation: glassOrb 20s ease-in-out infinite alternate;
+}
+body::before { background: radial-gradient(circle at 30% 30%, #b9c5ff, #dbc6ff 55%, transparent 72%); top: -22vmax; left: -16vmax; }
+body::after { background: radial-gradient(circle at 70% 70%, #b6ecff, #d6e4ff 55%, transparent 72%); bottom: -26vmax; right: -20vmax; animation-delay: -7s; }
+@keyframes glassOrb {
+  from { transform: translate3d(0, 0, 0) scale(1); }
+  to { transform: translate3d(5vmax, 4vmax, 0) scale(1.12); }
+}
+@media (prefers-reduced-motion: reduce) {
+  body::before, body::after { animation: none; }
+}
+.app { position: relative; z-index: 1; }
+.main { background: transparent; }
+.sidebar {
+  background: linear-gradient(180deg, rgba(255, 255, 255, .62), rgba(255, 255, 255, .36));
+  -webkit-backdrop-filter: blur(24px) saturate(160%);
+  backdrop-filter: blur(24px) saturate(160%);
+  border-right: 1px solid rgba(255, 255, 255, .6);
+  box-shadow: inset -1px 0 0 rgba(255, 255, 255, .35), 8px 0 30px rgba(40, 60, 140, .06);
+}
+.panel, .chat-card, .home-result, .cap-card, .widget, .read-toc, .read-main,
+.paper-card, .paper-info-bar, .mini-stat, .graph-side, .read-welcome, .qa-conf,
+.info, .pill, .read-layout {
+  background: var(--glass-bg);
+  -webkit-backdrop-filter: blur(22px) saturate(160%);
+  backdrop-filter: blur(22px) saturate(160%);
+  border: 1px solid var(--glass-line);
+  box-shadow: var(--glass-shadow);
+}
+.panel { position: relative; }
+.panel::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  z-index: -1;
+  background: linear-gradient(120deg, rgba(255, 255, 255, .55), rgba(255, 255, 255, 0) 30%, rgba(255, 255, 255, 0) 72%, rgba(255, 255, 255, .25));
+}
+.cap-card, .func-btn, .btn, .cp-btn, .chip, .bubble, .rw-item, .gen-box,
+.paper-picker, .qa-conf, .mini-stat, .col-body, .toc-item {
+  -webkit-backdrop-filter: blur(12px) saturate(150%);
+  backdrop-filter: blur(12px) saturate(150%);
+}
+.cap-card { background: rgba(255, 255, 255, .42); }
+.func-btn { background: linear-gradient(135deg, rgba(255, 255, 255, .66), rgba(238, 243, 255, .46)); }
+.func-btn.active { background: linear-gradient(135deg, var(--c1), var(--c2)); }
+.chat-card { background: var(--glass-bg); }
+.bubble { background: rgba(255, 255, 255, .5); }
+.msg.user .bubble { background: linear-gradient(120deg, var(--c1), var(--c2)); }
+.sel-pop, .cite-pop { background: rgba(255, 255, 255, .82); -webkit-backdrop-filter: blur(22px) saturate(160%); backdrop-filter: blur(22px) saturate(160%); }
+.cite:hover { background: rgba(234, 242, 251, .8); }
+::selection { background: rgba(122, 75, 216, .22); }
 </style>

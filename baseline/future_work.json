@@ -1,0 +1,38 @@
+[
+  {
+    "idea_id": "idea-1",
+    "text": "We plan to extend the Transformer to problems involving input and output modalities other than text",
+    "source_section": "Conclusion/Discussion",
+    "category": "其他",
+    "status": "仍开放",
+    "keywords": [
+      "plan",
+      "extend",
+      "transformer",
+      "problems",
+      "involving",
+      "input",
+      "output",
+      "modalities"
+    ],
+    "confidence": 0.8
+  },
+  {
+    "idea_id": "idea-2",
+    "text": "to investigate local, restricted attention mechanisms to efficiently handle large inputs and outputs such as images, audio and video.",
+    "source_section": "Conclusion/Discussion",
+    "category": "方法",
+    "status": "仍开放",
+    "keywords": [
+      "investigate",
+      "local",
+      "restricted",
+      "attention",
+      "mechanisms",
+      "efficiently",
+      "handle",
+      "large"
+    ],
+    "confidence": 0.8
+  }
+]

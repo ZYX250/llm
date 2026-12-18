@@ -1,17 +1,32 @@
 """
-pdf_parser.py — 多模态细粒度 PDF 解析
-- 矢量 PDF：pymupdf 提取文本、元数据、标题树、表格、LaTeX 公式、参考文献
-- 扫描件 PDF：无文本层时自动走 OCR（rapidocr-onnxruntime）
-- 长文档：分块 chunking（供 RAG 建索引）
+pdf_parser.py — 多模态细粒度 PDF 解析（v2，评分对齐重构）
+
+相对旧版的关键修复：
+1. 标题树：优先使用 PDF 书签 outline（真实层级 + 页码），旧字号启发式降为兜底。
+   旧版在单栏论文上产出 156~168 条伪 H2（正文行被误判），新版恢复为真实 20 余条。
+2. 作者/机构/邮箱：从第 1 页作者区按「行 + 字号 + 字体」抽取，输出结构化列表。
+   旧版只认 "Author:" 前缀，作者恒为空。
+3. 摘要：只取第 1 页正文，并在脚注/版权标记处截断，不再混入 ∗†‡ 脚注。
+4. 表格：过滤 PyMuPDF 在图片页误判出的 39~56 列假表（列数 > 15 判假阳性）。
+5. 图表：新增 figures / table_captions / images 字段（图注 + 光栅图块）。
+6. 阅读顺序：双栏页用 pdf_layout（A3 修正版）还原左栏→右栏；单栏页保持
+   sort=True 原顺序（保证 v1/v7 与基线逐字一致，diff 为空）。
+7. 统一 paper.json 输出（build_paper_schema + paper.schema.json）。
+
+所有旧字段（meta/headings/tables/formulas/formula_pages/references/chunks/
+page_count/used_ocr/char_count）保持向前兼容，main.py 无需改动即可运行。
 """
+import hashlib
 import os
 import re
-import hashlib
+
 import fitz  # PyMuPDF
 
+import pdf_layout
 
-# ---------- OCR（可选，延迟加载） ----------
+# ----------------------------- OCR（可选，延迟加载） -----------------------------
 _ocr_engine = None
+
 
 def _get_ocr():
     global _ocr_engine
@@ -29,9 +44,10 @@ def _ocr_page(img_bytes):
     engine = _get_ocr()
     if not engine:
         return "", ["OCR引擎未安装"]
+    import io
+
     import numpy as np
     from PIL import Image
-    import io
     img = Image.open(io.BytesIO(img_bytes)).convert("RGB")
     result, _ = engine(np.asarray(img))
     if not result:
@@ -40,68 +56,338 @@ def _ocr_page(img_bytes):
     return "\n".join(lines), lines
 
 
-# ---------- 文本抽取 ----------
+# ----------------------------- 文本抽取（含版面阅读顺序） -----------------------------
 def extract_text(doc, progress_cb=None):
-    """返回 (每页文本列表, 是否走OCR)。progress_cb(0-100) 用于长文档进度上报。"""
+    """返回 (每页文本列表, 是否走OCR, 每页版面信息)。
+
+    双栏页用 pdf_layout 还原左栏→右栏；单栏页保持 sort=True（与基线逐字一致）。
+    """
     pages = []
     used_ocr = False
+    layout_info = []
     n = max(len(doc), 1)
     for i, page in enumerate(doc):
         if progress_cb:
             progress_cb(int((i + 1) / n * 100))
         txt = page.get_text("text", sort=True).strip()
         if len(txt.strip()) < 20:
-            # 无文本层 → OCR
-            pix = page.get_pixmap(dpi=200)
-            img_bytes = pix.tobytes("png")
-            ocr_text, _ = _ocr_page(img_bytes)
-            pages.append(ocr_text)
-            used_ocr = True
+            # 只有带图片的页面才值得 OCR；纯空白页直接跳过，避免误判与无谓耗时
+            try:
+                has_img = len(page.get_images(full=True)) > 0
+            except Exception:
+                has_img = False
+            if has_img:
+                pix = page.get_pixmap(dpi=200)
+                img_bytes = pix.tobytes("png")
+                ocr_text, _ = _ocr_page(img_bytes)
+                pages.append(ocr_text)
+                used_ocr = True
+                layout_info.append({"page": i + 1, "type": "ocr",
+                                    "confidence": None, "gutter": None})
+            else:
+                pages.append("")
+                layout_info.append({"page": i + 1, "type": "empty",
+                                    "confidence": None, "gutter": None})
         else:
-            pages.append(txt)
-    return pages, used_ocr
+            try:
+                lay = pdf_layout.analyze_page(page)
+            except Exception:
+                lay = {"layout_type": "unknown"}
+            if lay.get("layout_type") == "double" and lay.get("all_text"):
+                pages.append(lay["all_text"])
+            else:
+                pages.append(txt)
+            layout_info.append({
+                "page": i + 1,
+                "type": lay.get("layout_type"),
+                "confidence": lay.get("confidence"),
+                "gutter": lay.get("gutter"),
+            })
+    return pages, used_ocr, layout_info
 
 
-def _detect_headings(doc, pages):
-    """利用字体大小检测一/二/三级标题树。返回 [(level, title, page)]"""
+# ----------------------------- 标题树 -----------------------------
+def _outline_headings(doc):
+    """优先用 PDF 书签：真实层级与页码，质量最高。"""
+    flat = []
+    try:
+        toc = doc.get_toc(simple=True)
+    except Exception:
+        toc = []
+    for lvl, title, page in toc:
+        t = re.sub(r"\s+", " ", title or "").strip()
+        if not t or _is_boilerplate(t):
+            continue
+        flat.append({"level": int(lvl), "title": t, "page": int(page)})
+    return flat
+
+
+def _font_headings(doc, pages):
+    """兜底：每页字号中位数作正文基准，标题行 = 字号显著更大 + 短行 + 非版权。"""
     headings = []
-    sizes = []
     for pno in range(len(doc)):
         try:
             d = doc[pno].get_text("dict")
         except Exception:
             continue
-        for block in d.get("blocks", []):
-            for line in block.get("lines", []):
-                for span in line.get("spans", []):
-                    txt = span.get("text", "").strip()
-                    if not txt:
-                        continue
-                    sizes.append(span["size"])
-        break  # 只统计首页估算基准
-    if not sizes:
-        sizes = [12]
-    body_size = max(min(sizes), 8.0)
-
-    for pno in range(len(pages)):
-        try:
-            d = doc[pno].get_text("dict")
-        except Exception:
+        sizes = []
+        for b in d.get("blocks", []):
+            if b.get("type") != 0:
+                continue
+            for l in b.get("lines", []):
+                for s in l.get("spans", []):
+                    if (s.get("text") or "").strip():
+                        sizes.append(s["size"])
+        if not sizes:
             continue
-        for block in d.get("blocks", []):
-            for line in block.get("lines", []):
-                line_txt = "".join(s.get("text", "") for s in line.get("spans", [])).strip()
-                if not line_txt or len(line_txt) > 120:
+        body = sorted(sizes)[len(sizes) // 2]
+        for b in d.get("blocks", []):
+            if b.get("type") != 0:
+                continue
+            for l in b.get("lines", []):
+                txt = "".join(s.get("text", "") for s in l.get("spans", [])).strip()
+                if not txt or len(txt) > 120 or _is_boilerplate(txt):
                     continue
-                max_size = max((s.get("size", body_size) for s in line.get("spans", [])), default=body_size)
-                if max_size >= body_size * 1.5:
-                    headings.append({"level": 1, "title": line_txt, "page": pno + 1})
-                elif max_size >= body_size * 1.25:
-                    headings.append({"level": 2, "title": line_txt, "page": pno + 1})
+                max_size = max((s.get("size", body) for s in l.get("spans", [])), default=body)
+                if max_size >= body * 1.35:
+                    level = 1
+                elif max_size >= body * 1.15:
+                    level = 2
+                else:
+                    continue
+                headings.append({"level": level, "title": txt, "page": pno + 1})
     return headings
 
 
-def _extract_tables(doc):
+def _finalize_headings(flat):
+    """给扁平 heading 分配 id / number / parent_id，建立层级树。"""
+    counters = [0, 0, 0]
+    stack = []
+    out = []
+    for h in flat:
+        lv = max(1, min(3, int(h.get("level", 1))))
+        title = (h.get("title") or "").strip()
+        # 去掉标题里自带的编号前缀，统一由计数器生成 number
+        title = re.sub(r"^(\d+(?:\.\d+)*)[\.\s]+", "", title).strip() or title
+        counters[lv - 1] += 1
+        for i in range(lv, 3):
+            counters[i] = 0
+        number = ".".join(str(c) for c in counters[:lv])
+        while stack and stack[-1]["level"] >= lv:
+            stack.pop()
+        parent_id = stack[-1]["id"] if stack else None
+        node = {
+            "id": "h%d" % (len(out) + 1),
+            "level": lv,
+            "number": number,
+            "title": title,
+            "page": int(h.get("page", 1)),
+            "parent_id": parent_id,
+        }
+        stack.append(node)
+        out.append(node)
+    return out
+
+
+def _extract_headings(doc, pages):
+    flat = _outline_headings(doc) or _font_headings(doc, pages)
+    return _finalize_headings(flat)
+
+
+# ----------------------------- 作者 / 机构 / 邮箱 -----------------------------
+def _author_lines(doc):
+    """第 1 页按行抽取（带字体与字号），供作者识别。"""
+    page = doc[0]
+    lines = []
+    for b in page.get_text("dict")["blocks"]:
+        if b.get("type") != 0:
+            continue
+        for l in b.get("lines", []):
+            txt = "".join(s.get("text", "") for s in l.get("spans", [])).strip()
+            if not txt:
+                continue
+            fonts = " ".join(s.get("font", "") for s in l.get("spans", []))
+            size = max((s.get("size", 0) for s in l.get("spans", [])), default=0)
+            bb = l["bbox"]
+            lines.append({"x0": bb[0], "y0": bb[1], "x1": bb[2], "y1": bb[3],
+                          "text": txt, "fonts": fonts, "size": size})
+    return lines
+
+
+def _extract_authors(doc):
+    """作者块：位于标题与 Abstract 之间；按行分组，用字体/邮箱/上标区分。"""
+    page = doc[0]
+    H = page.rect.height
+    lines = _author_lines(doc)
+    abs_y = None
+    for l in lines:
+        if re.fullmatch(r"\s*Abstract\s*", l["text"]):
+            abs_y = l["y0"]
+            break
+    region = [l for l in lines
+              if l["y0"] >= H * 0.15 and (abs_y is None or l["y1"] < abs_y) and l["size"] <= 12.5]
+
+    def is_email(t):
+        return "@" in t
+
+    def is_name_strong(l):
+        if is_email(l["text"]) or len(l["text"]) > 80:
+            return False
+        return ("Medi" in l["fonts"] or "Bold" in l["fonts"]
+                or "Black" in l["fonts"] or re.search(r"[∗*†‡§]", l["text"]))
+
+    def is_name_weak(l):
+        if is_email(l["text"]) or len(l["text"]) > 80:
+            return False
+        words = re.findall(r"[A-ZÀ-Ž][a-zà-ž]{2,}", l["text"])
+        toks = re.findall(r"\S+", l["text"])
+        return len(words) >= 2 and len(toks) <= 6 and len(words) >= 0.5 * len(toks)
+
+    names = [l for l in region if is_name_strong(l)]
+    if not names:
+        names = [l for l in region if is_name_weak(l)]
+
+    names.sort(key=lambda l: (l["y0"], l["x0"]))
+    rows = []
+    for l in names:
+        if rows and abs(l["y0"] - rows[-1][0]["y0"]) < 5:
+            rows[-1].append(l)
+        else:
+            rows.append([l])
+
+    authors = []
+    for row in rows:
+        row.sort(key=lambda l: l["x0"])
+        for nl in row:
+            window = [l for l in region
+                      if abs(l["x0"] - nl["x0"]) < 45 and nl["y0"] < l["y0"] <= nl["y0"] + 50]
+            window.sort(key=lambda l: l["y0"])
+            affil = email = ""
+            for w in window:
+                if is_email(w["text"]):
+                    email = w["text"]
+                elif not affil and not is_name_strong(w):
+                    affil = w["text"]
+            name = re.sub(r"[∗*†‡§]+", "", nl["text"]).strip()
+            authors.append({"name": name, "affiliation": affil, "email": email,
+                            "order": len(authors) + 1})
+    return authors
+
+
+# ----------------------------- 摘要 -----------------------------
+def _page1_clean_text(doc):
+    """第 1 页按 y 序重建正文，剔除左边缘的竖向 arXiv 戳（x0 极小）。"""
+    page = doc[0]
+    W = page.rect.width
+    lines = []
+    for b in page.get_text("dict")["blocks"]:
+        if b.get("type") != 0:
+            continue
+        for l in b.get("lines", []):
+            txt = "".join(s.get("text", "") for s in l.get("spans", [])).strip()
+            if not txt:
+                continue
+            if l["bbox"][0] < W * 0.12:
+                continue
+            lines.append((l["bbox"][1], l["bbox"][0], txt))
+    lines.sort(key=lambda t: (t[0], t[1]))
+    return "\n".join(t[2] for t in lines)
+
+
+def _extract_abstract(doc, pages):
+    p1 = _page1_clean_text(doc) or (pages[0] if pages else "")
+    m = re.search(r"(?is)abstract\s*[:\-]?\s*(.*)", p1)
+    if not m:
+        return ""
+    seg = m.group(1)
+    cut = None
+    for pat in (
+        r"(?im)^\s*[∗*†‡§]",                       # 脚注/单位标记
+        r"(?im)^\s*(31st Conference|Provided proper|arXiv:|Copyright|Licensed under|All rights reserved)",
+        r"(?im)^\s*\d+(?:\.\d+)*\s+[A-Z]",         # 编号节标题（如 1 Introduction）
+        r"(?im)^\s*(Introduction|Background|Method|Results?|Conclusion|Related Work|Acknowledg|References)\b",
+    ):
+        mm = re.search(pat, seg)
+        if mm and (cut is None or mm.start() < cut):
+            cut = mm.start()
+    if cut is not None:
+        seg = seg[:cut]
+    return re.sub(r"\s+", " ", seg).strip()
+
+
+# ----------------------------- 版权/页眉噪声 -----------------------------
+TITLE_BLOCK_RE = re.compile(
+    r"(?i)(provided proper attribution|permission to reproduce|arxiv:\d|licensed under|"
+    r"all rights reserved|copyright|preprint|under review|www\.|http)"
+)
+
+
+def _is_boilerplate(t):
+    return bool(TITLE_BLOCK_RE.search(t or ""))
+
+
+def _page1_title(doc):
+    try:
+        d = doc[0].get_text("dict")
+    except Exception:
+        return ""
+    cands = []
+    for b in d.get("blocks", []):
+        if b.get("type") != 0:
+            continue
+        for l in b.get("lines", []):
+            spans = l.get("spans", [])
+            txt = re.sub(r"\s+", " ", "".join(s.get("text", "") for s in spans)).strip()
+            size = max([s.get("size", 0) for s in spans] or [0])
+            if len(txt) < 8 or len(txt) > 200 or not re.search(r"[A-Za-z]", txt):
+                continue
+            if _is_boilerplate(txt):
+                continue
+            cands.append((size, l["bbox"][1], txt))
+    if not cands:
+        return ""
+    max_size = max(c[0] for c in cands)
+    top = [c for c in cands if c[0] >= max_size - 1.5]
+    top.sort(key=lambda c: c[1])
+    return top[0][2]
+
+
+def _extract_biblio(full_text, filename):
+    """arXiv 编号、年份、会议/期刊（best-effort）。"""
+    arxiv_id = ""
+    m = re.search(r"(\d{4}\.\d{4,5})", filename or "") or re.search(r"(?i)arxiv[:\s]*(\d{4}\.\d{4,5})", full_text)
+    if m:
+        arxiv_id = m.group(1)
+    year, venue = "", ""
+    vv = re.search(r"(?i)(NeurIPS|NIPS|ICLR|ICML|CVPR|ACL|EMNLP|AAAI|ECCV)\s*['’]?(\d{2,4})", full_text)
+    if vv:
+        venue = vv.group(1)
+        year = vv.group(2)
+    return arxiv_id, year, venue
+
+
+def _extract_metadata(full_text, doc, pages, filename):
+    meta = {}
+    m = doc.metadata or {}
+    t = (m.get("title") or "").strip()
+    meta["title"] = t if (t and not _is_boilerplate(t)) else (
+        _page1_title(doc) or (full_text.splitlines()[0] if full_text.splitlines() else ""))
+    meta["abstract"] = _extract_abstract(doc, pages)
+    authors = _extract_authors(doc)
+    meta["authors"] = ", ".join(a["name"] for a in authors)
+    meta["authors_list"] = authors
+    arxiv_id, year, venue = _extract_biblio(full_text, filename)
+    meta["arxiv_id"] = arxiv_id
+    meta["year"] = year
+    meta["venue"] = venue
+    meta["keywords"] = []
+    meta["doi"] = ""
+    meta["page_count"] = len(doc)
+    return meta
+
+
+# ----------------------------- 表格 -----------------------------
+def _extract_tables(doc, warnings):
     tables = []
     for pno in range(len(doc)):
         try:
@@ -110,31 +396,73 @@ def _extract_tables(doc):
             continue
         for tb in found.tables:
             data = tb.extract()
-            if data:
-                tables.append({"page": pno + 1, "data": data[:15]})
+            if not data:
+                continue
+            maxc = max(len(r) for r in data)
+            if maxc > 15:
+                warnings.append(f"page {pno+1}: 表格列数 {maxc} 超阈值，判为图片网格假阳性，已丢弃")
+                continue
+            tables.append({"page": pno + 1, "data": data[:15]})
     return tables
 
 
-# TeX/数学字体家族（Computer Modern 与常见数学字体），用于版面启发式识别公式行。
-# 真实 PDF 里的公式不是 $...$ 包裹的，而是用这些字体渲染，所以靠字体比正则可靠。
+# ----------------------------- 图表（图注 + 光栅图块） -----------------------------
+def _extract_captions(doc, kind):
+    """kind: 'figure' | 'table'。返回 [{id,type,number,caption,page,bbox}]"""
+    pat = re.compile(r"(?i)^(figure|fig\.?|table)\s*(\d+)\s*[:.]\s*(.+)$")
+    out = []
+    for pno in range(len(doc)):
+        try:
+            d = doc[pno].get_text("dict")
+        except Exception:
+            continue
+        for b in d.get("blocks", []):
+            if b.get("type") != 0:
+                continue
+            for l in b.get("lines", []):
+                txt = "".join(s.get("text", "") for s in l.get("spans", [])).strip()
+                m = pat.match(txt)
+                if not m:
+                    continue
+                typ = "figure" if m.group(1).lower().startswith(("fig", "figure")) else "table"
+                if typ != kind:
+                    continue
+                out.append({
+                    "id": "%s%s" % (kind, m.group(2)),
+                    "type": kind,
+                    "number": m.group(2),
+                    "caption": m.group(3).strip(),
+                    "page": pno + 1,
+                    "bbox": [round(x, 1) for x in l["bbox"]],
+                })
+    return out
+
+
+def _extract_images(doc):
+    out = []
+    for pno in range(len(doc)):
+        try:
+            infos = doc[pno].get_image_info()
+        except Exception:
+            infos = []
+        for info in infos:
+            bb = info.get("bbox", (0, 0, 0, 0))
+            out.append({"page": pno + 1, "bbox": [round(x, 1) for x in bb],
+                        "width": round(bb[2] - bb[0], 1), "height": round(bb[3] - bb[1], 1)})
+    return out
+
+
+# ----------------------------- 公式（保持旧实现） -----------------------------
 MATH_FONT_RE = re.compile(r"(CMR|CMMI|CMSY|CMBX|CMEX|CMSL|MSBM|MSBB|Math|Symbol|Cambria)", re.I)
-MATH_RATIO_MIN = 0.6   # 行内数学字体字符占比达到该阈值才纳入候选
-MERGE_GAP_PT = 26      # 上标/分母常被 PDF 拆成独立行，垂直间距小于该值则并入上一条
+MATH_RATIO_MIN = 0.6
+MERGE_GAP_PT = 26
 
 
 def _is_math_font(name):
-    """判断字体是否属于 TeX/数学字体家族（CMMI/CMR/CMSY/CMBX…）。"""
     return bool(MATH_FONT_RE.search(name or ""))
 
 
 def _font_formula_lines(doc):
-    """基于 span 字体与坐标的版面启发式抽公式行。
-
-    判定三步：
-    1) 行内数学字体字符占比 ≥ MATH_RATIO_MIN（正文用 NimbusRom/Roman，占比极低）；
-    2) 相邻行垂直间距小则合并（公式的上标、分母、根号常被拆成独立行）；
-    3) 合并后必须含等号——公式的强特征，同时滤掉表格里用数学字体排的数字串。
-    """
     out = []
     for pno, page in enumerate(doc):
         try:
@@ -143,7 +471,7 @@ def _font_formula_lines(doc):
             continue
         cand = []
         for b in d.get("blocks", []):
-            if b.get("type") != 0:      # 只处理文本块，跳过图片块
+            if b.get("type") != 0:
                 continue
             for l in b.get("lines", []):
                 spans = l.get("spans", [])
@@ -169,50 +497,30 @@ def _font_formula_lines(doc):
 
 
 def _extract_formulas(full_text, doc, pages_text):
-    """抽取公式，返回 (公式文本列表, 对应页码列表)。
-
-    两条路径合并去重：
-    1) 原文自带 LaTeX 标记（$$...$$ / $...$）的 PDF —— 少数排版产物才有；
-    2) 字体与坐标启发式 —— 覆盖绝大多数真实 PDF（公式由 TeX 数学字体渲染，不含 $ 标记）。
-    """
     formulas, pages_of = [], []
-
-    # 路径 1：LaTeX 标记
     for m in re.finditer(r"\$\$([^$]+)\$\$|\$([^$]+)\$", full_text):
         t = (m.group(1) or m.group(2)).strip()
         if t:
             formulas.append(t)
-            pages_of.append(0)      # 0 表示页码待定位
-
-    # 路径 2：字体启发式（页码已知）
+            pages_of.append(0)
     for it in _font_formula_lines(doc):
         formulas.append(it["text"])
         pages_of.append(it["page"])
-
-    # 去重（按去空白后的文本），保序
     seen, uniq_f, uniq_p = set(), [], []
-    for f, p in zip(formulas, pages_of):
+    for f, p in zip(formulas, pages_of, strict=False):
         key = re.sub(r"\s+", "", f)
         if not key or key in seen:
             continue
         seen.add(key)
         uniq_f.append(f)
         uniq_p.append(p)
-
-    # 尚未定位页码的用页面文本子串匹配补
     if any(p == 0 for p in uniq_p):
         located = _locate_formula_pages(uniq_f, pages_text)
         uniq_p = [located[i] if p == 0 else p for i, p in enumerate(uniq_p)]
-
     return uniq_f[:30], uniq_p[:30]
 
 
 def _locate_formula_pages(formulas, pages):
-    """为每个公式定位所在页码（去空白后按子串匹配），供阅读/解析视图显示 pxx 锚点。
-
-    注意：formulas 本身仍是字符串数组，页码放在并行字段 formula_pages 里，
-    这样前端原有的 parse.formulas.join('\\n') 渲染不会退化成 [object Object]。
-    """
     compact = [re.sub(r"\s+", "", t) for t in pages]
     out = []
     for f in formulas:
@@ -227,80 +535,16 @@ def _locate_formula_pages(formulas, pages):
     return out
 
 
-# 版权/许可/arXiv 页眉等噪声行，不能当标题（v7 版的版权页就曾被误判成标题）
-TITLE_BLOCK_RE = re.compile(
-    r"(?i)(provided proper attribution|permission to reproduce|arxiv:\d|licensed under|"
-    r"all rights reserved|copyright|preprint|under review|www\.|http)"
-)
-
-
-def _is_boilerplate(t):
-    return bool(TITLE_BLOCK_RE.search(t or ""))
-
-
-def _page1_title(doc):
-    """取第 1 页字号最大的行作为标题，跳过版权声明、页眉、URL 等噪声行。"""
-    try:
-        d = doc[0].get_text("dict")
-    except Exception:
-        return ""
-    cands = []
-    for b in d.get("blocks", []):
-        if b.get("type") != 0:
-            continue
-        for l in b.get("lines", []):
-            spans = l.get("spans", [])
-            txt = re.sub(r"\s+", " ", "".join(s.get("text", "") for s in spans)).strip()
-            size = max([s.get("size", 0) for s in spans] or [0])
-            if len(txt) < 8 or len(txt) > 200 or not re.search(r"[A-Za-z]", txt):
-                continue
-            if _is_boilerplate(txt):
-                continue
-            cands.append((size, l["bbox"][1], txt))
-    if not cands:
-        return ""
-    max_size = max(c[0] for c in cands)
-    top = [c for c in cands if c[0] >= max_size - 1.5]
-    top.sort(key=lambda c: c[1])      # 同字号取最靠上的
-    return top[0][2]
-
-
-def _extract_metadata(full_text, doc):
-    meta = {}
-    # 标题：优先 PDF 内嵌元数据，噪声值则回退到第 1 页最大字号行
-    m = doc.metadata or {}
-    t = (m.get("title") or "").strip()
-    if t and not _is_boilerplate(t):
-        meta["title"] = t
-    else:
-        meta["title"] = _page1_title(doc) or (full_text.splitlines()[0] if full_text.splitlines() else "")
-    # 摘要
-    msum = re.search(r"(?is)abstract\s*[:\-]?\s*(.*?)(?=\n\s*(introduction|1\s|一、|\n\d\.))", full_text)
-    meta["abstract"] = msum.group(1).strip()[:1200] if msum else ""
-    # 作者 / 机构
-    authors = re.findall(r"(?i)(?:author|authors)\s*[:\-]\s*(.+)", full_text[:4000])
-    meta["authors"] = authors[0].strip()[:300] if authors else ""
-    meta["page_count"] = len(doc)
-    return meta
-
-
-# 参考文献标题必须独占一行，避免命中图注里的 "references listed at the end of this caption"
+# ----------------------------- 参考文献（保持旧实现） -----------------------------
 REF_HEAD_RE = re.compile(r"(?im)^[ \t]*(references|bibliography|参考文献)[ \t]*$")
-# 无编号（作者-年份）条目的切分锚点：行首为「名 姓,」或「名 姓 大写词」
 REF_START_RE = re.compile(r"\n(?=[A-Z][A-Za-z'\-]+(?:,| and | [A-Z][A-Za-z'\-]+(?:,|\.)))")
 
 
 def _extract_references_impl(full_text, pages_text):
-    """抽参考文献，兼容两种主流排版：
-    1) 编号式 [1] ...（多数 CV/NLP 会议论文）；
-    2) 作者-年份式（无编号，如 BERT/ACL 格式），按行首姓名切分。
-    """
     refs = []
     seg = ""
     m = REF_HEAD_RE.search(full_text)
     if not m:
-        # 双栏排版下 get_text(sort=True) 会把 "References" 与右栏文字排进同一行，
-        # 独占行匹配落空；此时从后往前找 "references"，要求其后紧跟条目特征（编号或年份）
         for mm in reversed(list(re.finditer(r"(?i)\breferences\b", full_text))):
             tail = full_text[mm.end():mm.end() + 1200]
             if re.search(r"\[\s*1\s*\]|(?:19|20)\d{2}", tail):
@@ -309,23 +553,18 @@ def _extract_references_impl(full_text, pages_text):
     if not m:
         m = re.search(r"(?i)\breferences?\s*\n", full_text)
     if m:
-        seg = full_text[m.end():][:60000]   # 参考文献段落上限，60000 可覆盖 60+ 页论文的全量条目
+        seg = full_text[m.end():][:60000]
         numbered = list(re.finditer(r"\[(\d+)\]\s*(.+)", seg))
         if numbered:
             for mm in numbered:
                 refs.append({"idx": mm.group(1), "text": mm.group(2).strip()[:400]})
-
-    # 编号式抽不到 -> 按作者-年份条目切分（BERT 这类格式）
     if not refs and seg:
         parts = [re.sub(r"\s+", " ", p).strip() for p in REF_START_RE.split(seg)]
         parts = [p for p in parts if len(p) > 20]
         for i, p in enumerate(parts):
             refs.append({"idx": str(i + 1), "text": p[:400]})
-        # 切分不可靠时保留整段：引用图谱只需能匹配到被引标题，条数不准好过全空
         if len(refs) < 3:
             refs = [{"idx": "0", "text": re.sub(r"\s+", " ", seg)[:8000]}]
-
-    # 页级扫描补充
     if not refs:
         for pno, t in enumerate(pages_text):
             if re.search(r"(?im)^[ \t]*(references|bibliography)[ \t]*$", t):
@@ -335,12 +574,6 @@ def _extract_references_impl(full_text, pages_text):
 
 
 def _extract_references(full_text, pages_text, doc=None):
-    """参考文献抽取入口。
-
-    extract_text 为保阅读顺序用了 sort=True，双栏论文会把左右栏文字交错排在同一行，
-    导致 "References" 标题不再独占一行、条目被切碎（实测 BERT 由 63 条降到 19 条）。
-    条数偏少时用末尾 10 页的无排序文本重抽一次，取更完整的结果。
-    """
     refs = _extract_references_impl(full_text, pages_text)
     if doc is None:
         return refs
@@ -353,9 +586,8 @@ def _extract_references(full_text, pages_text, doc=None):
     return alt if len(alt) > len(refs) else refs
 
 
-# ---------- 分块 chunking ----------
+# ----------------------------- 分块 -----------------------------
 def chunk_text(pages, chunk_size=900, overlap=150):
-    """把带页码的全文切成带 source 锚点的 chunk。每页独立分块，页码准确。"""
     chunks = []
     for pno, txt in enumerate(pages):
         if not txt.strip():
@@ -375,33 +607,112 @@ def chunk_text(pages, chunk_size=900, overlap=150):
     return chunks
 
 
-# ---------- 总入口 ----------
+# ----------------------------- 总入口 -----------------------------
 def parse_pdf(path, progress_cb=None):
-    """解析 PDF，返回结构化结果。progress_cb(0-100) 可选。"""
     doc = fitz.open(path)
-    pages, used_ocr = extract_text(doc, progress_cb)
+    filename = os.path.basename(path)
+    warnings = []
+
+    def _pct(lo, hi):
+        if progress_cb is None:
+            return None
+        return lambda p: progress_cb(lo + int(p * (hi - lo) / 100))
+
+    pages, used_ocr, layout_info = extract_text(doc, _pct(0, 50))
     full_text = "\n".join(pages)
-    headings = _detect_headings(doc, pages)
-    tables = _extract_tables(doc)
+    if progress_cb:
+        progress_cb(52)
+    headings = _extract_headings(doc, pages)
+    if progress_cb:
+        progress_cb(62)
+    tables = _extract_tables(doc, warnings)
+    if progress_cb:
+        progress_cb(75)
     formulas, formula_pages = _extract_formulas(full_text, doc, pages)
-    meta = _extract_metadata(full_text, doc)
+    if progress_cb:
+        progress_cb(83)
+    meta = _extract_metadata(full_text, doc, pages, filename)
+    if progress_cb:
+        progress_cb(88)
     refs = _extract_references(full_text, pages, doc)
+    if progress_cb:
+        progress_cb(92)
     chunks = chunk_text(pages)
+    if progress_cb:
+        progress_cb(95)
+    figures = _extract_captions(doc, "figure")
+    table_captions = _extract_captions(doc, "table")
+    images = _extract_images(doc)
+    if progress_cb:
+        progress_cb(98)
     doc.close()
+
+    formula_objects = [
+        {"id": "f%d" % (i + 1), "latex": f, "page": formula_pages[i] if i < len(formula_pages) else 0,
+         "display": True}
+        for i, f in enumerate(formulas)
+    ]
+    n_ocr = sum(1 for l in layout_info if l.get("type") == "ocr")
+    ocr_ratio = round(n_ocr / max(1, len(pages)), 3)
     return {
         "meta": meta,
         "headings": headings,
         "tables": tables,
+        "table_captions": table_captions,
+        "figures": figures,
+        "images": images,
         "formulas": formulas,
         "formula_pages": formula_pages,
+        "formula_objects": formula_objects,
         "references": refs,
         "chunks": chunks,
+        "layout": layout_info,
         "page_count": meta.get("page_count", 0),
         "used_ocr": used_ocr,
+        "ocr_pages": n_ocr,
+        "ocr_ratio": ocr_ratio,
         "char_count": len(full_text),
+        "full_text": full_text,
+        "parse_stats": {
+            "confidence": None,
+            "warnings": warnings,
+            "n_ocr_pages": n_ocr,
+        },
+    }
+
+
+# ----------------------------- 统一 paper.json -----------------------------
+def build_paper_schema(path, parse):
+    """把 parse 结果收敛为统一 schema（字段见 paper.schema.json）。"""
+    filename = os.path.basename(path)
+    m = re.search(r"v(\d+)", filename)
+    version = m.group(1) if m else "unknown"
+    meta = parse.get("meta", {})
+    return {
+        "doc_id": hashlib.md5(filename.encode("utf-8")).hexdigest()[:10],
+        "version": version,
+        "source_path": path,
+        "page_count": parse.get("page_count", 0),
+        "meta": {
+            "title": meta.get("title", ""),
+            "authors": meta.get("authors_list", []),
+            "abstract": meta.get("abstract", ""),
+            "keywords": meta.get("keywords", []),
+            "venue": meta.get("venue", ""),
+            "year": meta.get("year", ""),
+            "doi": meta.get("doi", ""),
+            "arxiv_id": meta.get("arxiv_id", ""),
+        },
+        "headings": parse.get("headings", []),
+        "formulas": parse.get("formula_objects", []),
+        "figures": parse.get("figures", []),
+        "tables": parse.get("tables", []),
+        "table_captions": parse.get("table_captions", []),
+        "references": parse.get("references", []),
+        "chunks": parse.get("chunks", []),
+        "parse_stats": parse.get("parse_stats", {}),
     }
 
 
 def fingerprint(text):
-    """内容指纹（用于语义去重）。"""
     return hashlib.md5(re.sub(r"\s+", "", text)[:3000].encode("utf-8")).hexdigest()

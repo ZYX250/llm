@@ -5,8 +5,9 @@ arxiv_engine.py — 论文自动检索、追踪与智能推荐
 """
 import re
 import time
-import requests
 import xml.etree.ElementTree as ET
+
+import requests
 
 ARXIV_API = "https://export.arxiv.org/api/query"
 HEADERS = {"User-Agent": "Mozilla/5.0 (compatible; ResearchAssistant/1.0; +https://github.com/ZYX250/llm)"}

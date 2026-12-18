@@ -7,8 +7,11 @@ agent.py — Agent 编排与工具路由
 4) 关键词多步计划(plan_agent)作为兜底，保证离线/失败也能用。
 """
 import json
-import llm
+import re
 
+import critic
+import llm
+import verify
 
 # 工具注册表：name / 描述 / 所属模块
 TOOLS = [
@@ -89,7 +92,7 @@ def _summarize(out):
             v = out[k]
             return (v[:1500] if isinstance(v, str) else json.dumps(v, ensure_ascii=False))[:1500]
     # 通用：列出关键字段
-    safe = {k: (str(v)[:200] if not isinstance(v, (dict, list)) else v) for k, v in list(out.items())[:6]}
+    safe = {k: (str(v)[:200] if not isinstance(v, dict | list) else v) for k, v in list(out.items())[:6]}
     return json.dumps(safe, ensure_ascii=False)[:1500]
 
 
@@ -106,7 +109,105 @@ def _plan_of(steps):
             for i, s in enumerate(steps)]
 
 
-def run_plan_events(query, history=None, run_tool=None):
+PLAN_SYSTEM = (
+    "你是「科研助手 Agent」，负责把按计划执行的工具结果整理成最终中文回答。"
+    "工具结果来自已入库论文、引用图谱、arXiv 检索等，必须严格依据它们回答，不得编造。"
+    "涉及事实、数值、结论时，在句末用 [n] 标注对应的工具结果编号；"
+    "如果结果不足以回答，请明确说明证据不足。回答最后说明可以去哪个模块查看或继续操作。"
+)
+
+_CITE_RE = re.compile(r"\[\d+\]")
+
+
+def _obs_text(out, limit=2500):
+    """把一次工具结果变成给模型看/给 Critic 比对的文本；去掉原回答自带的 [n]，
+    避免与本次「工具结果编号」混淆（模型重新按 [1]..[N] 标注）。"""
+    if isinstance(out, dict):
+        ans = out.get("answer")
+        if isinstance(ans, str) and ans.strip():
+            t = _CITE_RE.sub("", ans).strip()
+            srcs = out.get("sources") or []
+            if srcs:
+                t += "\n来源：" + "; ".join(
+                    "《%s》p%s" % (s.get("title", ""), s.get("page", "")) for s in srcs[:6]
+                )
+            return t[:limit]
+    return _CITE_RE.sub("", _summarize(out))[:limit]
+
+
+def _critic_result(answer, observations, plan):
+    hits = [{"title": "工具 %s 结果" % o["tool"], "page": 0, "text": o["text"]}
+            for o in observations]
+    v = verify.verify_answer(answer, hits)
+    c = critic.critique(answer, hits, plan=plan, verify_result=v)
+    return v, c
+
+
+def _run_planned(query, history, run_tool, plan):
+    """按 planner.make_plan 给出的顺序执行工具，再让模型汇总，最后过 Critic。"""
+    steps = []
+    observations = []
+    try:
+        for i, s in enumerate(plan.get("steps") or [], 1):
+            name = s.get("tool", "")
+            q = ((s.get("params") or {}).get("query")) or query
+            try:
+                out = run_tool(name, q) if run_tool else {"note": "工具未绑定"}
+            except Exception as e:
+                out = {"msg": str(e)}
+            step = {"tool": name, "action": TOOL_ACTION.get(name, name),
+                    "round": i, "planned": True}
+            steps.append(step)
+            observations.append({"tool": name, "text": _obs_text(out)})
+            yield "step", step
+
+        messages = [{"role": "system", "content": PLAN_SYSTEM}]
+        if history:
+            messages += history[-8:]
+        messages.append({"role": "user", "content": query})
+        ctx = "\n\n".join(
+            "[%d] %s 结果：\n%s" % (i, o["tool"], o["text"])
+            for i, o in enumerate(observations, 1)
+        )
+        messages.append({
+            "role": "user",
+            "content": "已按计划执行以下工具（按执行顺序编号）：\n" + ctx +
+                       "\n\n请基于以上结果回答用户的问题；数字或事实断言用 [n] 标注对应编号；"
+                       "证据不足请说明；最后说明可去哪个模块查看。",
+        })
+        raw = llm.chat_message(messages, temperature=0.2)
+        answer = (raw.get("content") or "").strip() or "已按计划完成相关操作，请前往对应模块查看。"
+        v, crit = _critic_result(answer, observations, plan)
+        if crit.get("status") == "fail":
+            issues = "; ".join(
+                "%s：%s" % (i.get("code", ""), i.get("detail", ""))
+                for i in (crit.get("issues") or [])[:4]
+            )
+            messages.append({"role": "assistant", "content": answer})
+            messages.append({
+                "role": "user",
+                "content": "上一次回答未通过 Critic 校验（%s）。请重写：只使用上面的工具结果，"
+                           "所有数值或事实断言用 [n] 标注来源编号；证据不足就明确说明。" % issues,
+            })
+            raw2 = llm.chat_message(messages, temperature=0.1)
+            answer2 = (raw2.get("content") or "").strip() or answer
+            v2, crit2 = _critic_result(answer2, observations, plan)
+            crit2["revision_rounds"] = 1
+            if crit2.get("status") == "fail":
+                answer2 = verify.finalize_answer(answer2, v2)
+            answer, v, crit = answer2, v2, crit2
+        yield "final", {
+            "answer": answer,
+            "plan": _plan_of(steps),
+            "verify": v,
+            "critic": crit,
+            "plan_source": plan.get("source", ""),
+        }
+    except Exception as e:
+        yield "final", {"plan": _plan_of(steps), "answer": "", "error": str(e)}
+
+
+def run_plan_events(query, history=None, run_tool=None, plan=None):
     """ReAct 编排：act(调工具) → observe(回填工具结果) → reason(下一轮决策)，逐轮循环。
 
     每轮都把上一轮的工具结果交给模型，由它自己决定「继续调工具」还是「直接作答」；
@@ -114,6 +215,9 @@ def run_plan_events(query, history=None, run_tool=None):
     生成器产出 ("step", {...}) 与 ("final", result)，供 /agent/chat（收集）
     和 /agent/chat/stream（SSE 逐步推送）共用同一套逻辑。
     """
+    if isinstance(plan, dict) and plan.get("steps"):
+        yield from _run_planned(query, history, run_tool, plan)
+        return
     system = (
         "你是「科研助手 Agent」，帮助用户完成论文解析、知识问答、引用图谱、综述与写作辅助等科研任务。"
         "你可以直接调用下面这些工具完成任务。调用工具后，先判断工具结果是否已经足够回答用户；"
@@ -172,10 +276,10 @@ def run_plan_events(query, history=None, run_tool=None):
         yield "final", {"plan": plan, "answer": "", "error": str(e)}
 
 
-def run_plan(query, history=None, run_tool=None):
+def run_plan(query, history=None, run_tool=None, plan=None):
     """同步版本：把 run_plan_events 收集成 (steps, result)。"""
     steps, result = [], {}
-    for ev, data in run_plan_events(query, history, run_tool):
+    for ev, data in run_plan_events(query, history, run_tool, plan):
         if ev == "step":
             steps.append(data)
         else:

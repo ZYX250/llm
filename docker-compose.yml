@@ -1,0 +1,25 @@
+services:
+  backend:
+    build: ./backend
+    env_file:
+      - ./backend/.env   # 先执行 copy backend\.env.example backend\.env 并填入 DASHSCOPE_API_KEY
+    environment:
+      BACKEND_PORT: "8000"
+    volumes:
+      - ./backend/papers:/app/papers       # 解析结果与向量持久化
+      - ./backend/.cache:/app/.cache       # LLM 结果缓存
+    ports:
+      - "8000:8000"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request as u; u.urlopen('http://127.0.0.1:8000/', timeout=5)"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 20s
+
+  frontend:
+    build: ./frontend
+    ports:
+      - "5173:80"
+    depends_on:
+      - backend

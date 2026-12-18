@@ -1,0 +1,14 @@
+[
+  {"query": "What optimizer hyperparameters are used for training?", "span": "Adam optimizer"},
+  {"query": "What is the warmup_steps value?", "span": "warmup_steps"},
+  {"query": "How many identical layers are stacked in encoder and decoder?", "span": "identical layers"},
+  {"query": "How many attention heads does the model use?", "span": "attention heads"},
+  {"query": "How is positional encoding computed?", "span": "sine and cosine"},
+  {"query": "What is label smoothing regularization?", "span": "label smoothing"},
+  {"query": "Which GPUs were used for training?", "span": "P100"},
+  {"query": "What is the maximum path length for self-attention?", "span": "maximum path length"},
+  {"query": "What beam search parameters are used for decoding?", "span": "beam search"},
+  {"query": "What is byte-pair encoding used for?", "span": "byte-pair"},
+  {"query": "Which convolutional baselines are compared against?", "span": "ByteNet"},
+  {"query": "What is residual dropout?", "span": "residual dropout"}
+]

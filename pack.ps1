@@ -32,7 +32,9 @@ $excludeDirNames = @(
 $excludeFilePatterns = @(".env", "*.old", "*.pyc", "*.log", "ngrok.exe", "*.zip")
 
 # 根目录的技术文档按扩展名排除：不依赖中文文件名，5.1/7.x 行为一致
+# 例外：Technical_Document.pdf 是技术设计文档（2.3 要求），按 ASCII 名放在根目录，评委一打开就能看到
 $ROOT_DOC_EXTS = @(".docx", ".doc", ".pdf")
+$ROOT_DOC_ALLOW = @("Technical_Document.pdf")
 
 # 额外的单个文件（任何情况下都不进包，包括 -IncludeNotes）
 # DEMO_VIDEO_SCRIPT.md 是内部拍摄脚本，含「应急预案/预置答案/静态截图」等录制期话术，
@@ -71,7 +73,7 @@ try {
         }
         # 根目录下的文档（技术文档/作品介绍等）一律不入包：它们走官网单独提交，
         # 留在包里只会产生与仓库不同步的副本，评委也分不清哪份是准的
-        if (-not $isExcludedFile -and $segs.Count -eq 1 -and ($ROOT_DOC_EXTS -contains $f.Extension.ToLower())) {
+        if (-not $isExcludedFile -and $segs.Count -eq 1 -and ($ROOT_DOC_EXTS -contains $f.Extension.ToLower()) -and ($ROOT_DOC_ALLOW -notcontains $f.Name)) {
             $isExcludedFile = $true
         }
 
@@ -109,8 +111,8 @@ try {
             if ($name -eq ".env" -or $name -eq "ngrok.exe" -or $name -like "*.old") { $bad += $full }
             if ($name -eq "reviewer_access.txt" -or $name -like "*.log" -or $name -eq "ngrok_launch.bat" -or $name -eq "DEMO_VIDEO_SCRIPT.md") { $bad += $full }
             if ($full -match "(^|/)(\.venv|node_modules|\.git|\.cache|chroma_db)/") { $bad += $full }
-            # 根目录文档必须排除：作品介绍/技术文档走官网槽位，包内只保留 doc/ 子目录里的技术文档
-            if ($full -notmatch "/" -and $full -match "\.(pdf|docx|doc)$") { $bad += $full }
+            # 根目录文档必须排除（Technical_Document.pdf 除外）：作品介绍走官网槽位
+            if ($full -notmatch "/" -and $full -match "\.(pdf|docx|doc)$" -and ($ROOT_DOC_ALLOW -notcontains $full)) { $bad += $full }
             # 条目名出现制图符号区字符（U+2500–U+257F）说明是 GBK 乱码：5.1 的 Compress-Archive 干的
             if ($full -match "[\u2500-\u257F]") { $bad += ("乱码条目名：" + $full) }
         }

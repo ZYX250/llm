@@ -5,7 +5,7 @@
 
 ## 技术栈
 - **后端**：Python + FastAPI，模块化设计（LLM 封装 / PDF 解析 / 混合检索 RAG / 图算法 / 数据可视化 / arXiv 检索 / Agent 编排）
-- **前端**：Vue 3 + Vite + ECharts（本地化，离线可用）
+- **前端**：Vue 3 + Vite + ECharts（本地化，离线可用）+ PDF.js（原版 PDF 渲染）+ KaTeX（公式）
 - **大模型**：阿里云百炼 DashScope（通义千问 qwen-plus + text-embedding-v3）
 
 ## 目录结构
@@ -13,7 +13,7 @@
 llm_competition/
 ├── start.py             # 一键启动（后端+前端同时拉起，Ctrl+C 停止）
 ├── pack.ps1             # 打包提交 ZIP（排除 .env/.venv/node_modules/缓存/_old，含泄漏检查）
-├── deploy_server.sh     # 云服务器(Ubuntu)一键部署：nginx 反代 + systemd 自启（可选在线演示）
+├── deploy_server.sh     # 云服务器(Ubuntu)一键部署：nginx 反代 + systemd 自启（提交要求 2.4 在线演示）
 ├── deploy_demo.ps1      # 本地 Windows 一键演示（含 ngrok 隧道，适合现场答辩）
 ├── README.md
 ├── backend/
@@ -24,18 +24,35 @@ llm_competition/
 │   ├── graph_engine.py    # 引用图谱 + PageRank/中介中心性挖掘基石论文
 │   ├── viz_engine.py      # CSV 数据可视化 + 学术 Figure Caption
 │   ├── arxiv_engine.py    # arXiv 检索 + GitHub 可复现标记 + 个性化推荐
-│   ├── agent.py           # Agent 编排：工具注册表 + 意图路由 + 多步计划
+│   ├── agent.py           # Agent 编排：按 Planner 计划执行 + ReAct 兜底 + Critic 校验
+│   ├── planner.py         # 任务规划（规则 / LLM JSON，参数化步骤）
+│   ├── critic.py          # 最终回答校验（引用 / 数值 / 目标覆盖）
+│   ├── rerank.py          # 两阶段检索重排（离线关键词兜底，预留 cross-encoder）
 │   ├── requirements.txt
 │   ├── verify.py          # 抗幻觉程序判定（引用白名单 + 逐句数值回查 + 拒答）
-│   ├── tests/             # pytest：去重 / 检索RRF / 图谱 / 引用校验（24 例）
+│   ├── tests/             # pytest：83 条（解析 / 检索 / 版本 / Agent / Critic / 端点 / 评审只读等）
 │   ├── .env               # 配置 DASHSCOPE_API_KEY（必需，从 .env.example 复制）
 │   └── papers/            # 论文落盘目录（parse.json + meta.json 持久化）
 └── frontend/
     ├── src/App.vue        # 六大模块前端界面
     ├── vite.config.js     # /api 代理到 8000
     ├── public/echarts.min.js  # ECharts 本地化（离线可用）
-    └── index.html         # 引用本地 ECharts
+    └── index.html         # 引用本地 ECharts + KaTeX（渲染问答公式）
 ```
+
+## Docker 一键部署（评审环境推荐）
+
+```cmd
+copy backend\.env.example backend\.env   :: 填入 DASHSCOPE_API_KEY
+docker compose up --build
+```
+
+- 前端：`http://localhost:5173`（nginx 托管，`/api` 反向代理到后端）
+- 后端：`http://localhost:8000`（`/docs` 接口文档）
+- 数据持久化在 `backend/papers/` 与 `backend/.cache/`（挂载卷），重启不丢文献库
+- 健康检查：`GET http://localhost:8000/` 返回 `{"status":"running", ...}`
+
+CI（GitHub Actions）：`.github/workflows/ci.yml` 跑 ruff + pytest + 前端 build；后端开发依赖见 `backend/requirements-dev.txt`，代码规范见 `backend/.ruff.toml`。
 
 ## 启动步骤
 
@@ -135,14 +152,21 @@ npm run dev
 - **Agent/工作流（35%）**：`/agent/chat` 与 `/agent/chat/stream` —— 多轮 ReAct 循环（最多 3 轮，工具结果回喂模型决定下一步）、六大工具注册表、SSE 逐步推送推理轨迹、会话记忆落盘
 - **抗幻觉 RAG**：混合检索（RRF 融合定序）+ 回答带 `[1][2]` 引用编号 + **程序判定层**（引用越界判 fail、数值无出处判 fail、误引判 warn）+ 置信度分级
 - **多模态解析**：扫描件自动 OCR、标题树、公式（数学字体启发式）、表格、参考文献，长文档异步解析
-- **工程可复现**：模块化解耦、requirements.txt、磁盘持久化、结果缓存、本地 ECharts、24 条 pytest
+- **工程可复现**：模块化解耦、requirements.txt、磁盘持久化、结果缓存、本地 ECharts、83 条 pytest
 ## 运行测试与打包
 
 ```cmd
 cd backend
 .venv\Scripts\python.exe -m pytest tests -q
 ```
-预期 `24 passed`，覆盖语义去重、RRF 检索、引用图谱、抗幻觉引用校验四块。
+预期 `83 passed`，覆盖解析质量、语义去重、RRF 检索、版本 diff、Future Work、rerank、Planner/Critic、Agent 计划执行与 Critic 重答、评审只读端点、引用图谱与抗幻觉引用校验。
+
+Agent 任务成功率评测：
+```cmd
+cd backend
+.venv\Scripts\python.exe eval\agent_eval.py
+```
+离线规则规划 `task_success_rate` 1.0（12/12，多步任务 2/2）；`--live` 可跑 Planner→工具→Critic 全链路（需要 API Key 与已入库论文）。
 
 打提交包（自动排除 `.env`、`.venv`、`node_modules`、`.cache`、`chroma_db`、`papers`、`dist`、`*_old*`、`ngrok.exe`；打包后会回读 ZIP 做泄漏检查，命中敏感文件即报错并删除产物）：
 ```powershell
@@ -176,9 +200,9 @@ curl "http://127.0.0.1:8000/reviewer/info?token=<TOKEN>"
 对外演示（隧道/公网）时把 `ALLOW_ORIGINS` 设为 `*`，服务会自动关闭 `allow_credentials`，
 避免 `allow_origins=["*"]` 与凭证共用这个浏览器禁止的非法组合。
 
-## 部署到云服务器（可选 · 在线演示方案）
+## 部署到云服务器（在线演示 · 提交要求 2.4）
 
-本节为**可选部署方案**：本项目已选择以演示视频交付；若评审安排需要在线演示，可按下列步骤把服务部署到一台常开的云服务器（systemd 托管、开机自启、崩溃自愈，nginx 反代 `/api`），评委用固定公网地址即可访问，无需本地电脑开机。
+比赛提交要求 **2.4 在线演示**：提供可公网访问的在线演示地址，评审期间须保持服务可用（2.2 演示视频仍需单独提交，二者不互替）。按下列步骤把服务部署到一台常开的云服务器（systemd 托管、开机自启、崩溃自愈，nginx 反代 `/api`），评委用固定公网地址即可访问，无需本地电脑开机。
 
 前置：Ubuntu 22.04 云服务器（2 核 2G 足够，LLM 走 DashScope 云端 API 无需 GPU）；云控制台安全组放行 22 与 80 入站。
 
@@ -203,4 +227,4 @@ sudo bash /opt/llm_competition/deploy_server.sh
 - 学校：马鞍山学院
 - 学院：大数据与人工智能学院
 - 专业：计算机科学与技术
-- 联系方式：GitHub @ZYX250
+- 联系方式：GitHub https://github.com/ZYX250/llm

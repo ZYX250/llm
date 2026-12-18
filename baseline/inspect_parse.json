@@ -1,0 +1,744 @@
+{
+  "v7": {
+    "abstract": "The dominant sequence transduction models are based on complex recurrent or convolutional neural networks that include an encoder and a decoder. The best performing models also connect the encoder and decoder through an attention mechanism. We propose a new simple network architecture, the Transformer, based solely on attention mechanisms, dispensing with recurrence and convolutions entirely. Experiments on two machine translation tasks show these models to be superior in quality while being more parallelizable and requiring significantly less time to train. Our model achieves 28.4 BLEU on the WMT 2014 English- to-German translation task, improving over the existing best results, including ensembles, by over 2 BLEU. On the WMT 2014 English-to-French translation task, our model establishes a new single-model state-of-the-art BLEU score of 41.8 after training for 3.5 days on eight GPUs, a small fraction of the training costs of the best models from the literature. We show that the Transformer generalizes well to other tasks by applying it successfully to English constituency parsing both with large and limited training data.",
+    "abstract_len": 1140,
+    "authors": [
+      {
+        "name": "Ashish Vaswani",
+        "affiliation": "Google Brain",
+        "email": "avaswani@google.com",
+        "order": 1
+      },
+      {
+        "name": "Noam Shazeer",
+        "affiliation": "Google Brain",
+        "email": "noam@google.com",
+        "order": 2
+      },
+      {
+        "name": "Niki Parmar",
+        "affiliation": "Google Research",
+        "email": "nikip@google.com",
+        "order": 3
+      },
+      {
+        "name": "Jakob Uszkoreit",
+        "affiliation": "Google Research",
+        "email": "usz@google.com",
+        "order": 4
+      },
+      {
+        "name": "Llion Jones",
+        "affiliation": "Google Research",
+        "email": "llion@google.com",
+        "order": 5
+      },
+      {
+        "name": "Aidan N. Gomez",
+        "affiliation": "University of Toronto",
+        "email": "aidan@cs.toronto.edu",
+        "order": 6
+      },
+      {
+        "name": "Łukasz Kaiser",
+        "affiliation": "Google Brain",
+        "email": "lukaszkaiser@google.com",
+        "order": 7
+      },
+      {
+        "name": "Illia Polosukhin",
+        "affiliation": "",
+        "email": "illia.polosukhin@gmail.com",
+        "order": 8
+      }
+    ],
+    "arxiv_id": "1706.03762",
+    "venue": "NIPS",
+    "year": "2017",
+    "headings": [
+      {
+        "id": "h1",
+        "level": 1,
+        "number": "1",
+        "title": "Introduction",
+        "page": 2,
+        "parent_id": null
+      },
+      {
+        "id": "h2",
+        "level": 1,
+        "number": "2",
+        "title": "Background",
+        "page": 2,
+        "parent_id": null
+      },
+      {
+        "id": "h3",
+        "level": 1,
+        "number": "3",
+        "title": "Model Architecture",
+        "page": 2,
+        "parent_id": null
+      },
+      {
+        "id": "h4",
+        "level": 2,
+        "number": "3.1",
+        "title": "Encoder and Decoder Stacks",
+        "page": 3,
+        "parent_id": "h3"
+      },
+      {
+        "id": "h5",
+        "level": 2,
+        "number": "3.2",
+        "title": "Attention",
+        "page": 3,
+        "parent_id": "h3"
+      },
+      {
+        "id": "h6",
+        "level": 3,
+        "number": "3.2.1",
+        "title": "Scaled Dot-Product Attention",
+        "page": 4,
+        "parent_id": "h5"
+      },
+      {
+        "id": "h7",
+        "level": 3,
+        "number": "3.2.2",
+        "title": "Multi-Head Attention",
+        "page": 4,
+        "parent_id": "h5"
+      },
+      {
+        "id": "h8",
+        "level": 3,
+        "number": "3.2.3",
+        "title": "Applications of Attention in our Model",
+        "page": 5,
+        "parent_id": "h5"
+      },
+      {
+        "id": "h9",
+        "level": 2,
+        "number": "3.3",
+        "title": "Position-wise Feed-Forward Networks",
+        "page": 5,
+        "parent_id": "h3"
+      },
+      {
+        "id": "h10",
+        "level": 2,
+        "number": "3.4",
+        "title": "Embeddings and Softmax",
+        "page": 5,
+        "parent_id": "h3"
+      },
+      {
+        "id": "h11",
+        "level": 2,
+        "number": "3.5",
+        "title": "Positional Encoding",
+        "page": 6,
+        "parent_id": "h3"
+      },
+      {
+        "id": "h12",
+        "level": 1,
+        "number": "4",
+        "title": "Why Self-Attention",
+        "page": 6,
+        "parent_id": null
+      },
+      {
+        "id": "h13",
+        "level": 1,
+        "number": "5",
+        "title": "Training",
+        "page": 7,
+        "parent_id": null
+      },
+      {
+        "id": "h14",
+        "level": 2,
+        "number": "5.1",
+        "title": "Training Data and Batching",
+        "page": 7,
+        "parent_id": "h13"
+      },
+      {
+        "id": "h15",
+        "level": 2,
+        "number": "5.2",
+        "title": "Hardware and Schedule",
+        "page": 7,
+        "parent_id": "h13"
+      },
+      {
+        "id": "h16",
+        "level": 2,
+        "number": "5.3",
+        "title": "Optimizer",
+        "page": 7,
+        "parent_id": "h13"
+      },
+      {
+        "id": "h17",
+        "level": 2,
+        "number": "5.4",
+        "title": "Regularization",
+        "page": 7,
+        "parent_id": "h13"
+      },
+      {
+        "id": "h18",
+        "level": 1,
+        "number": "6",
+        "title": "Results",
+        "page": 8,
+        "parent_id": null
+      },
+      {
+        "id": "h19",
+        "level": 2,
+        "number": "6.1",
+        "title": "Machine Translation",
+        "page": 8,
+        "parent_id": "h18"
+      },
+      {
+        "id": "h20",
+        "level": 2,
+        "number": "6.2",
+        "title": "Model Variations",
+        "page": 8,
+        "parent_id": "h18"
+      },
+      {
+        "id": "h21",
+        "level": 2,
+        "number": "6.3",
+        "title": "English Constituency Parsing",
+        "page": 9,
+        "parent_id": "h18"
+      },
+      {
+        "id": "h22",
+        "level": 1,
+        "number": "7",
+        "title": "Conclusion",
+        "page": 10,
+        "parent_id": null
+      }
+    ],
+    "figures": [
+      {
+        "id": "figure1",
+        "type": "figure",
+        "number": "1",
+        "caption": "The Transformer - model architecture.",
+        "page": 3,
+        "bbox": [
+          210.0,
+          404.7,
+          402.0,
+          414.7
+        ]
+      },
+      {
+        "id": "figure2",
+        "type": "figure",
+        "number": "2",
+        "caption": "(left) Scaled Dot-Product Attention. (right) Multi-Head Attention consists of several",
+        "page": 4,
+        "bbox": [
+          108.0,
+          274.4,
+          504.0,
+          284.5
+        ]
+      },
+      {
+        "id": "figure3",
+        "type": "figure",
+        "number": "3",
+        "caption": "An example of the attention mechanism following long-distance dependencies in the",
+        "page": 13,
+        "bbox": [
+          108.0,
+          312.3,
+          504.0,
+          322.4
+        ]
+      },
+      {
+        "id": "figure4",
+        "type": "figure",
+        "number": "4",
+        "caption": "Two attention heads, also in layer 5 of 6, apparently involved in anaphora resolution. Top:",
+        "page": 14,
+        "bbox": [
+          108.0,
+          614.3,
+          505.4,
+          624.2
+        ]
+      },
+      {
+        "id": "figure5",
+        "type": "figure",
+        "number": "5",
+        "caption": "Many of the attention heads exhibit behaviour that seems related to the structure of the",
+        "page": 15,
+        "bbox": [
+          108.0,
+          602.3,
+          504.0,
+          612.4
+        ]
+      }
+    ],
+    "table_captions": [
+      {
+        "id": "table1",
+        "type": "table",
+        "number": "1",
+        "caption": "Maximum path lengths, per-layer complexity and minimum number of sequential operations",
+        "page": 6,
+        "bbox": [
+          107.7,
+          71.3,
+          504.0,
+          81.1
+        ]
+      },
+      {
+        "id": "table2",
+        "type": "table",
+        "number": "2",
+        "caption": "The Transformer achieves better BLEU scores than previous state-of-the-art models on the",
+        "page": 8,
+        "bbox": [
+          107.7,
+          71.2,
+          504.0,
+          81.2
+        ]
+      },
+      {
+        "id": "table3",
+        "type": "table",
+        "number": "3",
+        "caption": "Variations on the Transformer architecture. Unlisted values are identical to those of the base",
+        "page": 9,
+        "bbox": [
+          107.7,
+          71.3,
+          504.0,
+          81.1
+        ]
+      },
+      {
+        "id": "table4",
+        "type": "table",
+        "number": "4",
+        "caption": "The Transformer generalizes well to English constituency parsing (Results are on Section 23",
+        "page": 10,
+        "bbox": [
+          107.7,
+          71.3,
+          504.0,
+          81.1
+        ]
+      }
+    ],
+    "n_tables": 2,
+    "table_cols": [
+      3,
+      3
+    ],
+    "n_images": 3,
+    "warnings": [
+      "page 13: 表格列数 39 超阈值，判为图片网格假阳性，已丢弃",
+      "page 13: 表格列数 33 超阈值，判为图片网格假阳性，已丢弃",
+      "page 14: 表格列数 56 超阈值，判为图片网格假阳性，已丢弃",
+      "page 15: 表格列数 48 超阈值，判为图片网格假阳性，已丢弃"
+    ],
+    "layout_types": [
+      "single"
+    ]
+  },
+  "v1": {
+    "abstract": "The dominant sequence transduction models are based on complex recurrent or convolutional neural networks in an encoder-decoder conﬁguration. The best performing models also connect the encoder and decoder through an attention mechanism. We propose a new simple network architecture, the Transformer, based solely on attention mechanisms, dispensing with recurrence and convolutions entirely. Experiments on two machine translation tasks show these models to be superior in quality while being more parallelizable and requiring signiﬁcantly less time to train. Our model achieves 28.4 BLEU on the WMT 2014 English- to-German translation task, improving over the existing best results, including ensembles by over 2 BLEU. On the WMT 2014 English-to-French translation task, our model establishes a new single-model state-of-the-art BLEU score of 41.0 after training for 3.5 days on eight GPUs, a small fraction of the training costs of the best models from the literature. We show that the Transformer generalizes well to other tasks by applying it successfully to English constituency parsing both with large and limited training data.",
+    "abstract_len": 1135,
+    "authors": [
+      {
+        "name": "Ashish Vaswani",
+        "affiliation": "Google Brain",
+        "email": "avaswani@google.com",
+        "order": 1
+      },
+      {
+        "name": "Noam Shazeer",
+        "affiliation": "Google Brain",
+        "email": "noam@google.com",
+        "order": 2
+      },
+      {
+        "name": "Niki Parmar",
+        "affiliation": "Google Research",
+        "email": "nikip@google.com",
+        "order": 3
+      },
+      {
+        "name": "Jakob Uszkoreit",
+        "affiliation": "Google Research",
+        "email": "usz@google.com",
+        "order": 4
+      },
+      {
+        "name": "Llion Jones",
+        "affiliation": "Google Research",
+        "email": "llion@google.com",
+        "order": 5
+      },
+      {
+        "name": "Aidan N. Gomez",
+        "affiliation": "University of Toronto",
+        "email": "aidan@cs.toronto.edu",
+        "order": 6
+      },
+      {
+        "name": "Łukasz Kaiser",
+        "affiliation": "Google Brain",
+        "email": "lukaszkaiser@google.com",
+        "order": 7
+      },
+      {
+        "name": "Illia Polosukhin",
+        "affiliation": "",
+        "email": "illia.polosukhin@gmail.com",
+        "order": 8
+      }
+    ],
+    "arxiv_id": "1706.03762",
+    "venue": "",
+    "year": "",
+    "headings": [
+      {
+        "id": "h1",
+        "level": 1,
+        "number": "1",
+        "title": "Introduction",
+        "page": 1,
+        "parent_id": null
+      },
+      {
+        "id": "h2",
+        "level": 1,
+        "number": "2",
+        "title": "Background",
+        "page": 2,
+        "parent_id": null
+      },
+      {
+        "id": "h3",
+        "level": 1,
+        "number": "3",
+        "title": "Model Architecture",
+        "page": 2,
+        "parent_id": null
+      },
+      {
+        "id": "h4",
+        "level": 2,
+        "number": "3.1",
+        "title": "Encoder and Decoder Stacks",
+        "page": 2,
+        "parent_id": "h3"
+      },
+      {
+        "id": "h5",
+        "level": 2,
+        "number": "3.2",
+        "title": "Attention",
+        "page": 3,
+        "parent_id": "h3"
+      },
+      {
+        "id": "h6",
+        "level": 3,
+        "number": "3.2.1",
+        "title": "Scaled Dot-Product Attention",
+        "page": 3,
+        "parent_id": "h5"
+      },
+      {
+        "id": "h7",
+        "level": 3,
+        "number": "3.2.2",
+        "title": "Multi-Head Attention",
+        "page": 4,
+        "parent_id": "h5"
+      },
+      {
+        "id": "h8",
+        "level": 3,
+        "number": "3.2.3",
+        "title": "Applications of Attention in our Model",
+        "page": 4,
+        "parent_id": "h5"
+      },
+      {
+        "id": "h9",
+        "level": 2,
+        "number": "3.3",
+        "title": "Position-wise Feed-Forward Networks",
+        "page": 5,
+        "parent_id": "h3"
+      },
+      {
+        "id": "h10",
+        "level": 2,
+        "number": "3.4",
+        "title": "Embeddings and Softmax",
+        "page": 5,
+        "parent_id": "h3"
+      },
+      {
+        "id": "h11",
+        "level": 2,
+        "number": "3.5",
+        "title": "Positional Encoding",
+        "page": 5,
+        "parent_id": "h3"
+      },
+      {
+        "id": "h12",
+        "level": 1,
+        "number": "4",
+        "title": "Why Self-Attention",
+        "page": 5,
+        "parent_id": null
+      },
+      {
+        "id": "h13",
+        "level": 1,
+        "number": "5",
+        "title": "Training",
+        "page": 6,
+        "parent_id": null
+      },
+      {
+        "id": "h14",
+        "level": 2,
+        "number": "5.1",
+        "title": "Training Data and Batching",
+        "page": 6,
+        "parent_id": "h13"
+      },
+      {
+        "id": "h15",
+        "level": 2,
+        "number": "5.2",
+        "title": "Hardware and Schedule",
+        "page": 7,
+        "parent_id": "h13"
+      },
+      {
+        "id": "h16",
+        "level": 2,
+        "number": "5.3",
+        "title": "Optimizer",
+        "page": 7,
+        "parent_id": "h13"
+      },
+      {
+        "id": "h17",
+        "level": 2,
+        "number": "5.4",
+        "title": "Regularization",
+        "page": 7,
+        "parent_id": "h13"
+      },
+      {
+        "id": "h18",
+        "level": 1,
+        "number": "6",
+        "title": "Results",
+        "page": 7,
+        "parent_id": null
+      },
+      {
+        "id": "h19",
+        "level": 2,
+        "number": "6.1",
+        "title": "Machine Translation",
+        "page": 7,
+        "parent_id": "h18"
+      },
+      {
+        "id": "h20",
+        "level": 2,
+        "number": "6.2",
+        "title": "Model Variations",
+        "page": 8,
+        "parent_id": "h18"
+      },
+      {
+        "id": "h21",
+        "level": 2,
+        "number": "6.3",
+        "title": "English Constituency Parsing",
+        "page": 8,
+        "parent_id": "h18"
+      },
+      {
+        "id": "h22",
+        "level": 1,
+        "number": "7",
+        "title": "Conclusion",
+        "page": 10,
+        "parent_id": null
+      }
+    ],
+    "figures": [
+      {
+        "id": "figure1",
+        "type": "figure",
+        "number": "1",
+        "caption": "The Transformer - model architecture.",
+        "page": 3,
+        "bbox": [
+          210.0,
+          404.7,
+          402.0,
+          414.7
+        ]
+      },
+      {
+        "id": "figure2",
+        "type": "figure",
+        "number": "2",
+        "caption": "(left) Scaled Dot-Product Attention. (right) Multi-Head Attention consists of several",
+        "page": 4,
+        "bbox": [
+          108.0,
+          251.9,
+          504.0,
+          262.0
+        ]
+      },
+      {
+        "id": "figure3",
+        "type": "figure",
+        "number": "3",
+        "caption": "An example of the attention mechanism following long-distance dependencies in the",
+        "page": 13,
+        "bbox": [
+          108.0,
+          312.3,
+          504.0,
+          322.4
+        ]
+      },
+      {
+        "id": "figure4",
+        "type": "figure",
+        "number": "4",
+        "caption": "Two attention heads, also in layer 5 of 6, apparently involved in anaphora resolution. Top:",
+        "page": 14,
+        "bbox": [
+          108.0,
+          614.3,
+          505.4,
+          624.2
+        ]
+      },
+      {
+        "id": "figure5",
+        "type": "figure",
+        "number": "5",
+        "caption": "Many of the attention heads exhibit behaviour that seems related to the structure of the",
+        "page": 15,
+        "bbox": [
+          108.0,
+          602.3,
+          504.0,
+          612.4
+        ]
+      }
+    ],
+    "table_captions": [
+      {
+        "id": "table1",
+        "type": "table",
+        "number": "1",
+        "caption": "Maximum path lengths, per-layer complexity and minimum number of sequential operations",
+        "page": 6,
+        "bbox": [
+          107.7,
+          71.3,
+          504.0,
+          81.1
+        ]
+      },
+      {
+        "id": "table2",
+        "type": "table",
+        "number": "2",
+        "caption": "The Transformer achieves better BLEU scores than previous state-of-the-art models on the",
+        "page": 8,
+        "bbox": [
+          107.7,
+          71.2,
+          504.0,
+          81.2
+        ]
+      },
+      {
+        "id": "table3",
+        "type": "table",
+        "number": "3",
+        "caption": "Variations on the Transformer architecture. Unlisted hyperparameter values are identical",
+        "page": 9,
+        "bbox": [
+          107.7,
+          71.1,
+          504.0,
+          81.2
+        ]
+      },
+      {
+        "id": "table4",
+        "type": "table",
+        "number": "4",
+        "caption": "The Transformer generalizes well to English constituency parsing (Results are on Section 23",
+        "page": 9,
+        "bbox": [
+          107.7,
+          391.0,
+          504.0,
+          400.9
+        ]
+      }
+    ],
+    "n_tables": 2,
+    "table_cols": [
+      3,
+      3
+    ],
+    "n_images": 3,
+    "warnings": [
+      "page 13: 表格列数 39 超阈值，判为图片网格假阳性，已丢弃",
+      "page 13: 表格列数 33 超阈值，判为图片网格假阳性，已丢弃",
+      "page 14: 表格列数 56 超阈值，判为图片网格假阳性，已丢弃",
+      "page 15: 表格列数 48 超阈值，判为图片网格假阳性，已丢弃"
+    ],
+    "layout_types": [
+      "single"
+    ]
+  }
+}

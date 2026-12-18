@@ -10,7 +10,9 @@ import os
 import re
 import threading
 from collections import Counter
+
 import numpy as np
+
 import llm
 
 RRF_K = 60   # RRF 平滑常数（Cormack 等 2009 的经验值）
@@ -26,13 +28,47 @@ def set_vector_dir(path):
     VEC_DIR = str(path) if path else None
 
 
+def _stem(w):
+    """极简英文复数归一（gpus→gpu / parameters→parameter）。"""
+    if len(w) > 3 and w.endswith("s") and not w.endswith("ss"):
+        return w[:-1]
+    return w
+
+
 def _tokenize(text):
-    """轻量分词：英文单词 + 中文单字 + 中英 bigram。"""
+    """轻量分词：英文单词 + 希腊字母记号(β1) + 中文单字 + 中文 bigram。"""
     text = text.lower()
-    words = re.findall(r"[a-z][a-z0-9_\-]{1,}", text)
+    words = [_stem(w) for w in re.findall(r"[a-z][a-z0-9_\-]{1,}", text)]
+    greek = [g.replace("_", "") for g in re.findall(r"[α-ω]+[_]?[0-9]+", text)]
     cjk = re.findall(r"[\u4e00-\u9fff]", text)
     cjk_bigrams = [cjk[i] + cjk[i + 1] for i in range(len(cjk) - 1)]
-    return words + cjk + cjk_bigrams
+    return words + greek + cjk + cjk_bigrams
+
+
+# 中文科研提问 → 英文检索词（弥补纯稀疏对「中文问英文论文」的召回不足）
+SYNONYMS = {
+    "超参数": ["hyperparameter"],
+    "参数量": ["parameter"],
+    "参数": ["parameter"],
+    "训练": ["training"],
+    "优化器": ["optimizer"],
+    "注意力": ["attention"],
+    "编码器": ["encoder"],
+    "解码器": ["decoder"],
+    "损失": ["loss"],
+    "位置": ["positional"],
+    "掩码": ["mask", "masking"],
+    "模型": ["model"],
+    "层": ["layer"],
+    "头": ["head"],
+    "显卡": ["gpu"],
+    "数据": ["data"],
+    "实验": ["experiment"],
+    "结果": ["result"],
+    "翻译": ["translation"],
+    "基线": ["baseline"],
+    "微调": ["fine-tuning"],
+}
 
 
 class VectorStore:
@@ -213,6 +249,10 @@ class VectorStore:
         所以只把 RRF 当"排序键"，分数照旧给下游做阈值判断。
         """
         q_terms = _tokenize(query)
+        q_lower = (query or "").lower()
+        for zh, ens in SYNONYMS.items():
+            if zh in q_lower:
+                q_terms.extend(ens)
         q_vec = Counter(q_terms)
 
         # 快照后计算：_rebuild 是整体替换 _flat/_sparse/_idf/_dense（不是原地改），
@@ -270,7 +310,7 @@ class VectorStore:
                 rrf[idxs[k]] += 1.0 / (RRF_K + r)
 
         # 与原来唯一的差别：排序键从 score 换成 rrf，ranked 仍是 (全局idx, 混合分) 二元组
-        ranked = sorted(zip(idxs, scores), key=lambda x: -rrf.get(x[0], 0.0))
+        ranked = sorted(zip(idxs, scores, strict=False), key=lambda x: -rrf.get(x[0], 0.0))
         results = []
         for i, sc in ranked[:top_k]:
             pid, ci, text, page = flat[i]

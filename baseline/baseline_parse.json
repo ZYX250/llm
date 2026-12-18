@@ -1,0 +1,84 @@
+{
+  "v1": {
+    "title": "Attention Is All You Need",
+    "authors": "Ashish Vaswani, Noam Shazeer, Niki Parmar, Jakob Uszkoreit, Llion Jones, Aidan N. Gomez, Łukasz Kaiser, Illia Polosukhin",
+    "authors_empty": false,
+    "abstract_len": 2193,
+    "page_count": 15,
+    "char_count": 41930,
+    "used_ocr": false,
+    "headings": {
+      "n": 22,
+      "n_level1": 7,
+      "n_level2": 12,
+      "n_level3": 3,
+      "n_boilerplate": 0,
+      "has_introduction": true,
+      "sample": [
+        "Introduction",
+        "Background",
+        "Model Architecture",
+        "Encoder and Decoder Stacks",
+        "Attention",
+        "Scaled Dot-Product Attention",
+        "Multi-Head Attention",
+        "Applications of Attention in our Model"
+      ]
+    },
+    "n_formulas": 8,
+    "formula_sample": [
+      "Attention(Q, K, V ) = softmax(QKT",
+      "MultiHead(Q, K, V ) = Concat(head1, ..., headh) where headi = Attention(QW Q i , KW K i , V W V ∈Rdmodel×dk, W K",
+      "FFN(x) = max(0, xW1 + b1)W2 + b2"
+    ],
+    "n_tables": 2,
+    "table_col_max": [
+      3,
+      3
+    ],
+    "n_references": 36,
+    "n_chunks": 58,
+    "has_figures": true
+  },
+  "v7": {
+    "title": "Attention Is All You Need",
+    "authors": "Ashish Vaswani, Noam Shazeer, Niki Parmar, Jakob Uszkoreit, Llion Jones, Aidan N. Gomez, Łukasz Kaiser, Illia Polosukhin",
+    "authors_empty": false,
+    "abstract_len": 1158,
+    "page_count": 15,
+    "char_count": 44623,
+    "used_ocr": false,
+    "headings": {
+      "n": 22,
+      "n_level1": 7,
+      "n_level2": 12,
+      "n_level3": 3,
+      "n_boilerplate": 0,
+      "has_introduction": true,
+      "sample": [
+        "Introduction",
+        "Background",
+        "Model Architecture",
+        "Encoder and Decoder Stacks",
+        "Attention",
+        "Scaled Dot-Product Attention",
+        "Multi-Head Attention",
+        "Applications of Attention in our Model"
+      ]
+    },
+    "n_formulas": 8,
+    "formula_sample": [
+      "Attention(Q, K, V ) = softmax(QKT",
+      "MultiHead(Q, K, V ) = Concat(head1, ..., headh)W O where headi = Attention(QW Q i , KW K i , V W V",
+      "FFN(x) = max(0, xW1 + b1)W2 + b2"
+    ],
+    "n_tables": 2,
+    "table_col_max": [
+      3,
+      3
+    ],
+    "n_references": 40,
+    "n_chunks": 62,
+    "has_figures": true
+  }
+}

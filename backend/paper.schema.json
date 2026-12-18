@@ -1,0 +1,109 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "paper.schema.json",
+  "title": "科研助手 Agent · 论文统一解析结构",
+  "type": "object",
+  "required": ["doc_id", "version", "source_path", "page_count", "meta", "headings", "references", "chunks"],
+  "properties": {
+    "doc_id": { "type": "string", "description": "文件名哈希，作幂等键" },
+    "version": { "type": "string", "description": "v1 / v7 / unknown" },
+    "source_path": { "type": "string" },
+    "page_count": { "type": "integer", "minimum": 0 },
+    "meta": {
+      "type": "object",
+      "required": ["title", "authors", "abstract"],
+      "properties": {
+        "title": { "type": "string" },
+        "authors": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "name": { "type": "string" },
+              "affiliation": { "type": "string" },
+              "email": { "type": "string" },
+              "order": { "type": "integer" }
+            }
+          }
+        },
+        "abstract": { "type": "string" },
+        "keywords": { "type": "array", "items": { "type": "string" } },
+        "venue": { "type": "string" },
+        "year": { "type": "string" },
+        "doi": { "type": "string" },
+        "arxiv_id": { "type": "string" }
+      }
+    },
+    "headings": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": { "type": "string" },
+          "level": { "type": "integer", "minimum": 1, "maximum": 3 },
+          "number": { "type": "string" },
+          "title": { "type": "string" },
+          "page": { "type": "integer", "minimum": 1 },
+          "parent_id": { "type": ["string", "null"] }
+        }
+      }
+    },
+    "formulas": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": { "type": "string" },
+          "latex": { "type": "string" },
+          "page": { "type": "integer" },
+          "display": { "type": "boolean" }
+        }
+      }
+    },
+    "figures": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": { "type": "string" },
+          "type": { "type": "string", "enum": ["figure"] },
+          "number": { "type": "string" },
+          "caption": { "type": "string" },
+          "page": { "type": "integer" }
+        }
+      }
+    },
+    "tables": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "page": { "type": "integer" },
+          "data": { "type": "array", "items": { "type": "array" } }
+        }
+      }
+    },
+    "table_captions": { "type": "array" },
+    "references": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "idx": { "type": "string" },
+          "text": { "type": "string" }
+        }
+      }
+    },
+    "chunks": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "text": { "type": "string" },
+          "page": { "type": "integer" }
+        }
+      }
+    },
+    "parse_stats": { "type": "object" }
+  }
+}

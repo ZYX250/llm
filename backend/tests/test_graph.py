@@ -1,7 +1,6 @@
 """引用图谱测试：标题词命中 ≥80% 且 ≥3 词才建引用边；同源版本按 arXiv ID 连版本边。"""
 import graph_engine
 
-
 PAPERS = [
     {
         "id": "a",

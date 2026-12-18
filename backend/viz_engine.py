@@ -3,13 +3,15 @@ viz_engine.py — 数据可视化与学术图注 Copilot
 读取 CSV，生成折线图/柱状图/散点图/三维雷达图（base64 PNG），
 并用大模型提炼学术规范的 Figure Caption。
 """
-import io
 import base64
-import pandas as pd
+import io
+
 import matplotlib
+import pandas as pd
+
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
-from mpl_toolkits.mplot3d import Axes3D
+
 import llm
 
 plt.rcParams["font.sans-serif"] = ["Microsoft YaHei", "SimHei", "DejaVu Sans"]

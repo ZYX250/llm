@@ -1,0 +1,14 @@
+[
+  {"query": "对比 BERT 与 Transformer 的继承关系", "expect_tools": ["rag_qa", "graph_review"]},
+  {"query": "帮我写一篇领域综述", "expect_tools": ["graph_review"]},
+  {"query": "把这段内容翻译成中文", "expect_tools": ["read_translate"]},
+  {"query": "帮我检索 arXiv 上的 Transformer 论文", "expect_tools": ["arxiv_search"]},
+  {"query": "这篇论文的实验设置是什么", "expect_tools": ["rag_qa"]},
+  {"query": "帮我检测重复版本", "expect_tools": ["dedup"]},
+  {"query": "生成引用图谱并写综述", "expect_tools": ["graph_review"]},
+  {"query": "帮我写论文框架", "expect_tools": ["writing_copilot"]},
+  {"query": "对比 BERT 与 Transformer", "expect_tools": ["rag_qa", "graph_review"]},
+  {"query": "帮我翻译并润色这段文本", "expect_tools": ["read_translate"]},
+  {"query": "这篇论文的β_1/β_2超参数是多少？", "expect_tools": ["rag_qa"]},
+  {"query": "帮我分析这篇论文的创新点", "expect_tools": ["rag_qa"]}
+]

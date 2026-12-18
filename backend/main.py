@@ -4,31 +4,36 @@ main.py — 科研助手 Agent 应用系统（后端）
 增强：向量库与解析结果磁盘持久化 / 长PDF异步解析+进度 / LLM结果缓存 / Agent多步编排 / RAG置信度与护栏。
 前端通过 vite 代理访问（/api 前缀被 rewrite 去掉），因此本服务路由不带 /api。
 """
+import json
 import os
 import re
-import json
-import uuid
-import time
 import shutil
 import threading
+import uuid
 from contextlib import asynccontextmanager
-from pathlib import Path
 from datetime import datetime
+from pathlib import Path
 
-from fastapi import FastAPI, UploadFile, File, Form, Depends, HTTPException, Query
+from fastapi import Depends, FastAPI, File, Form, HTTPException, Query, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import StreamingResponse, JSONResponse, Response
+from fastapi.responses import FileResponse, JSONResponse, Response, StreamingResponse
 from pydantic import BaseModel
 
+import agent
+import arxiv_engine
+import critic
+import diff_engine
+import feedback
+import future_work
+import graph_engine
 import llm
 import pdf_parser
-import verify
+import planner
+import rerank
 import vectorstore
-from vectorstore import VectorStore
-import graph_engine
+import verify
 import viz_engine
-import arxiv_engine
-import agent
+from vectorstore import VectorStore
 
 BASE_DIR = Path(__file__).resolve().parent
 PAPERS_DIR = BASE_DIR / "papers"
@@ -114,21 +119,42 @@ def _save_sessions():
 
 
 # ---------------- 持久化 ----------------
-def _save_paper(pid):
-    """把单篇解析结果落盘（含 chunks 供重启重建向量库）。"""
+def _save_paper(pid, source_path=None):
+    """把单篇解析结果落盘（含 chunks 供重启重建向量库 + 统一 paper.json）。"""
     try:
         parse = CACHE.get(pid)
         if parse is None:
             return
         pdir = PAPERS_DIR / pid
         pdir.mkdir(exist_ok=True)
+        payload = {
+            "meta": parse["meta"],
+            "headings": parse["headings"],
+            "tables": parse["tables"],
+            "table_captions": parse.get("table_captions", []),
+            "formulas": parse["formulas"],
+            "formula_pages": parse.get("formula_pages", []),
+            "formula_objects": parse.get("formula_objects", []),
+            "figures": parse.get("figures", []),
+            "images": parse.get("images", []),
+            "references": parse["references"],
+            "chunks": parse["chunks"],
+            "layout": parse.get("layout", []),
+            "parse_stats": parse.get("parse_stats", {}),
+            "page_count": parse["page_count"],
+            "used_ocr": parse["used_ocr"],
+            "char_count": parse["char_count"],
+            "full_text": parse.get("full_text", ""),
+        }
         with open(pdir / "parse.json", "w", encoding="utf-8") as f:
-            json.dump({"meta": parse["meta"], "headings": parse["headings"],
-                       "tables": parse["tables"], "formulas": parse["formulas"],
-                       "formula_pages": parse.get("formula_pages", []),
-                       "references": parse["references"], "chunks": parse["chunks"],
-                       "page_count": parse["page_count"], "used_ocr": parse["used_ocr"],
-                       "char_count": parse["char_count"]}, f, ensure_ascii=False)
+            json.dump(payload, f, ensure_ascii=False)
+        # 统一 paper.json：下游 RAG / 图谱 / diff 复用同一份结构
+        try:
+            paper = pdf_parser.build_paper_schema(source_path or str(pdir), parse)
+            with open(pdir / "paper.json", "w", encoding="utf-8") as f:
+                json.dump(paper, f, ensure_ascii=False)
+        except Exception as e:
+            print("paper.json 写入失败（忽略）：", e)
     except Exception as e:
         print("持久化失败：", e)
 
@@ -151,13 +177,13 @@ def load_state():
     uvicorn 端口已在监听但请求全部被拒（前端代理报 ECONNREFUSED）。"""
     if META_PATH.exists():
         try:
-            with open(META_PATH, "r", encoding="utf-8") as f:
+            with open(META_PATH, encoding="utf-8") as f:
                 loaded = json.load(f)
             for pid, p in loaded.items():
                 pf = PAPERS_DIR / pid / "parse.json"
                 if not pf.exists():
                     continue
-                with open(pf, "r", encoding="utf-8") as f:
+                with open(pf, encoding="utf-8") as f:
                     parse = json.load(f)
                 papers_meta[pid] = p
                 CACHE[pid] = parse
@@ -179,8 +205,14 @@ def _restore_vectors():
 
 
 # ---------------- 工具函数 ----------------
+def _version_of(name):
+    """从文件名提取版本号（v1/v7/v1_img 等）；没有则 None。"""
+    m = re.search(r"[vV](\d+(?:\.\d+)?)", name or "")
+    return float(m.group(1)) if m else None
+
+
 def _dedup_notice(title, full_text, exclude_pid=None):
-    """语义去重：与已入库论文比较（排除自身），返回重复提示。"""
+    """语义去重：与已入库论文比较（排除自身），返回重复提示与版本判断。"""
     if not vs.papers:
         return None
     # 取 3 条而不是 1 条：即便最高分是自己，也能继续看下一名
@@ -189,10 +221,24 @@ def _dedup_notice(title, full_text, exclude_pid=None):
         if exclude_pid and h["paper_id"] == exclude_pid:
             continue
         if h["score"] >= 0.35:
+            other = papers_meta.get(h.get("paper_id"), {})
+            cur = papers_meta.get(exclude_pid or "", {})
+            over, curv = _version_of(other.get("filename", "")), _version_of(cur.get("filename", ""))
+            if over is not None and curv is not None and over > curv:
+                notice = (f"检测到库中已是更新版（{other.get('filename', '')}）；"
+                          f"当前上传的是旧版（{cur.get('filename', '')}），建议保留库中版本。")
+            elif over is not None and curv is not None and curv > over:
+                notice = (f"检测到库中已有旧版（{other.get('filename', '')}）；"
+                          f"当前上传的是更新版（{cur.get('filename', '')}），建议保留当前版本。")
+            else:
+                notice = f"检测到与《{h['title']}》高度相似，请核对是否重复版本，建议保留最新版。"
             return {
                 "similar_to": h["title"],
+                "similar_pid": h.get("paper_id", ""),
+                "similar_filename": other.get("filename", ""),
+                "current_filename": cur.get("filename", ""),
                 "score": h["score"],
-                "notice": f"检测到与《{h['title']}》高度相似，请核对是否重复版本，建议保留最新版。",
+                "notice": notice,
             }
     return None
 
@@ -209,20 +255,25 @@ def _run_parse(pid, path, filename):
             TASKS[pid]["progress"] = min(p, 99)
         parse = pdf_parser.parse_pdf(str(path), progress_cb=cb)
         title = parse["meta"].get("title") or Path(filename).stem
+        TASKS[pid]["stage"] = "构建向量索引…"
+        TASKS[pid]["progress"] = 98
         vs.add_paper(pid, title, parse["chunks"])
         papers_meta[pid] = {
             "id": pid, "filename": filename, "path": str(path),
             "title": title, "page_count": parse["page_count"],
-            "used_ocr": parse["used_ocr"], "char_count": parse["char_count"],
+            "used_ocr": parse["used_ocr"],
+            "ocr_pages": parse.get("ocr_pages", 0),
+            "ocr_ratio": parse.get("ocr_ratio", 0),
+            "char_count": parse["char_count"],
             "uploaded_at": datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
         }
         CACHE[pid] = parse
-        _save_paper(pid)
+        _save_paper(pid, str(path))
         _save_meta()
-        TASKS[pid].update(status="done", progress=100, error="", dedup=_dedup_notice(
+        TASKS[pid].update(status="done", progress=100, error="", stage="", dedup=_dedup_notice(
             title, " ".join(c["text"] for c in parse["chunks"]), exclude_pid=pid))
     except Exception as e:
-        TASKS[pid].update(status="error", error=str(e))
+        TASKS[pid].update(status="error", error=str(e), stage="")
         print(f"解析 {filename} 失败：", e)
 
 
@@ -256,12 +307,27 @@ def parse_status(pid: str):
         if pid in papers_meta:
             return {"status": "done", "progress": 100, "error": ""}
         return JSONResponse({"ok": False, "msg": "任务不存在"}, status_code=404)
-    return {"status": t["status"], "progress": t["progress"], "error": t.get("error", ""), "dedup": t.get("dedup")}
+    return {"status": t["status"], "progress": t["progress"], "error": t.get("error", ""),
+            "dedup": t.get("dedup"), "stage": t.get("stage", "")}
 
 
 @app.get("/papers")
 def list_papers():
-    return {"papers": list(papers_meta.values())}
+    out = []
+    for p in papers_meta.values():
+        item = dict(p)
+        if "ocr_ratio" not in item:
+            parse = CACHE.get(item.get("id"), {})
+            layout = parse.get("layout") or []
+            if layout:
+                n_ocr = sum(1 for l in layout if l.get("type") == "ocr")
+                item["ocr_pages"] = n_ocr
+                item["ocr_ratio"] = round(n_ocr / max(1, len(layout)), 3)
+            else:
+                item["ocr_pages"] = item.get("page_count", 0) if item.get("used_ocr") else 0
+                item["ocr_ratio"] = 1.0 if item.get("used_ocr") else 0.0
+        out.append(item)
+    return {"papers": out}
 
 
 def _reparse_job(pid, path, filename):
@@ -307,6 +373,49 @@ def delete_paper(pid: str):
     return {"ok": True}
 
 
+@app.get("/papers/{pid}/file")
+def paper_file(pid: str):
+    """返回原始 PDF 文件（供 PDF.js 原版渲染）。"""
+    p = papers_meta.get(pid)
+    if not p:
+        return JSONResponse({"ok": False, "msg": "论文不存在"}, status_code=404)
+    path = Path(p.get("path", ""))
+    if not path.exists():
+        return JSONResponse({"ok": False, "msg": "原 PDF 缺失"}, status_code=404)
+    return FileResponse(str(path), media_type="application/pdf", filename=p.get("filename", ""))
+
+
+@app.get("/papers/{pid}/figure/{idx}")
+def paper_figure(pid: str, idx: int):
+    """按解析出的图片 bbox 从原 PDF 裁出 PNG（供「图表」页签缩略图）。"""
+    parse = CACHE.get(pid)
+    p = papers_meta.get(pid)
+    if not parse or not p:
+        return JSONResponse({"ok": False, "msg": "论文不存在"}, status_code=404)
+    imgs = parse.get("images") or []
+    if idx < 0 or idx >= len(imgs):
+        return JSONResponse({"ok": False, "msg": "图片序号越界"}, status_code=404)
+    path = Path(p.get("path", ""))
+    if not path.exists():
+        return JSONResponse({"ok": False, "msg": "原 PDF 缺失"}, status_code=404)
+    info = imgs[idx]
+    try:
+        import fitz
+        doc = fitz.open(str(path))
+        try:
+            page = doc[int(info.get("page", 1)) - 1]
+            bb = info.get("bbox") or []
+            rect = fitz.Rect(*bb) if len(bb) == 4 else page.rect
+            pix = page.get_pixmap(clip=rect, dpi=110)
+            data = pix.tobytes("png")
+        finally:
+            doc.close()
+    except Exception as e:
+        return JSONResponse({"ok": False, "msg": str(e)}, status_code=500)
+    return Response(content=data, media_type="image/png",
+                    headers={"Cache-Control": "public, max-age=3600"})
+
+
 @app.get("/papers/{pid}/parse")
 def paper_parse(pid: str):
     """返回解析结构（标题树/表格/公式/参考文献），供前端「解析详情」页签使用。
@@ -324,9 +433,15 @@ def paper_parse(pid: str):
         "meta": parse["meta"],
         "headings": parse["headings"][:200],
         "tables": parse["tables"],
+        "table_captions": parse.get("table_captions", []),
         "formulas": parse["formulas"],
         "formula_pages": parse.get("formula_pages", []),
+        "formula_objects": parse.get("formula_objects", []),
+        "figures": parse.get("figures", []),
+        "images": parse.get("images", []),
         "references": parse["references"],
+        "layout": parse.get("layout", []),
+        "parse_stats": parse.get("parse_stats", {}),
         "used_ocr": parse["used_ocr"],
         "page_count": parse["page_count"],
     }
@@ -405,7 +520,7 @@ def page_summaries(pid: str):
     f = _paper_dir(pid) / "page_summaries.json"
     if f.exists():
         try:
-            with open(f, "r", encoding="utf-8") as fp:
+            with open(f, encoding="utf-8") as fp:
                 c = json.load(fp)
             _PAGE_SUMS[pid] = c
             return {"ok": True, "source": c["source"], "items": c["items"]}
@@ -493,6 +608,67 @@ def locate_heading(pid: str, q: str = ""):
     return {"ok": False, "page": 1}
 
 
+# ---------------- 版本差异（P1-1） ----------------
+@app.get("/papers/{pid}/diff/{other_pid}")
+def paper_diff(pid: str, other_pid: str):
+    """v1↔v7 摘要/正文/参考文献差异（离线 difflib，无需 LLM）。"""
+    pa = CACHE.get(pid)
+    pb = CACHE.get(other_pid)
+    if not pa or not pb:
+        return JSONResponse({"ok": False, "msg": "论文不存在或未解析"}, status_code=404)
+    d = diff_engine.diff_papers(pa, pb)
+    return {
+        "ok": True,
+        "a": papers_meta.get(pid, {}).get("title", ""),
+        "b": papers_meta.get(other_pid, {}).get("title", ""),
+        **d,
+    }
+
+
+# ---------------- 未来工作抽取（P1-2） ----------------
+@app.get("/papers/{pid}/future-work")
+def paper_future_work(pid: str):
+    """从 Conclusion/Discussion 抽取未来工作原子 idea（离线，无需 LLM）。"""
+    parse = CACHE.get(pid)
+    if not parse:
+        return JSONResponse({"ok": False, "msg": "论文不存在或未解析"}, status_code=404)
+    ideas = future_work.extract_future_work(parse)
+    return {"ok": True, "ideas": ideas}
+
+
+# ---------------- 版本保留/覆盖策略（P1-1） ----------------
+class VersionBody(BaseModel):
+    action: str = "keep"   # keep / overwrite / keep_both
+    other_id: str = ""
+
+
+@app.post("/papers/{pid}/version")
+def set_version(pid: str, body: VersionBody):
+    """v1/v7 版本决策：keep 保留当前并替代对方；overwrite 用对方覆盖当前。"""
+    if pid not in papers_meta:
+        return JSONResponse({"ok": False, "msg": "论文不存在"}, status_code=404)
+    p = papers_meta[pid]
+    other = papers_meta.get(body.other_id)
+    if body.action == "keep":
+        p["active"] = True
+        if other:
+            other["active"] = False
+            other["superseded_by"] = pid
+    elif body.action == "overwrite":
+        p["active"] = False
+        p["superseded_by"] = body.other_id
+        if other:
+            other["active"] = True
+    elif body.action == "keep_both":
+        p["active"] = True
+        if other:
+            other["active"] = True
+    else:
+        return JSONResponse({"ok": False, "msg": "action 非法"}, status_code=400)
+    _save_meta()
+    return {"ok": True, "papers": list(papers_meta.values())}
+
+
 # ---------------- 模块二：抗幻觉 RAG 问答 ----------------
 class QABody(BaseModel):
     query: str
@@ -527,7 +703,7 @@ def _expand_retrieval(query, scope=None, top_k=6):
     """查询改写 + 融合检索：原查询与一个改写查询分别检索，按(论文,页码)去重取更高分。"""
     hits = vs.search(query, top_k=top_k, scope=scope)
     if len(query) < 6:
-        return hits
+        return rerank.rerank(query, hits, top_n=top_k)
     try:
         alt = llm.chat(
             [{"role": "user", "content":
@@ -544,7 +720,7 @@ def _expand_retrieval(query, scope=None, top_k=6):
             hits = sorted(best.values(), key=lambda x: -x["score"])[:top_k]
     except Exception:
         pass
-    return hits
+    return rerank.rerank(query, hits, top_n=top_k)
 
 
 @app.post("/qa")
@@ -566,11 +742,12 @@ def qa(body: QABody):
     raw = llm.chat([{"role": "user", "content": prompt}], temperature=0.2)
     v = verify.verify_answer(raw, hits)
     answer = verify.finalize_answer(raw, v)
+    crit = critic.critique(raw, hits, verify_result=v)
     conf = _confidence(hits[0]["score"], len(hits), v["status"] != "fail")
     sources = [{"title": h["title"], "page": h["page"], "snippet": h["text"][:220],
                 "score": h["score"], "confidence": conf} for h in hits]
     return {"answer": answer, "sources": sources, "confidence": conf, "verify": v,
-            "papers": list_papers()["papers"]}
+            "critic": crit, "papers": list_papers()["papers"]}
 
 
 @app.post("/qa/stream")
@@ -602,13 +779,14 @@ async def qa_stream(body: QABody):
             yield "data: " + json.dumps({"delta": piece}, ensure_ascii=False) + "\n\n"
         answer = "".join(buf)
         v = verify.verify_answer(answer, hits)
+        crit = critic.critique(answer, hits, verify_result=v)
         if v["status"] == "fail":
             # 校验不通过：replace=True，前端据此用拒答文案覆盖已上屏的正文
-            yield "data: " + json.dumps({"verify": v, "replace": True,
+            yield "data: " + json.dumps({"verify": v, "critic": crit, "replace": True,
                                          "delta": verify.REFUSAL_TEXT, "confidence": "低"},
                                         ensure_ascii=False) + "\n\n"
         else:
-            yield "data: " + json.dumps({"verify": v}, ensure_ascii=False) + "\n\n"
+            yield "data: " + json.dumps({"verify": v, "critic": crit}, ensure_ascii=False) + "\n\n"
         yield "data: [DONE]\n\n"
 
     return StreamingResponse(gen(), media_type="text/event-stream")
@@ -663,7 +841,7 @@ def arxiv_pdf(id: str = Query(..., description="arXiv 编号，如 2201.00978v1"
     try:
         data, base = arxiv_engine.fetch_pdf(id)
     except Exception as e:
-        raise HTTPException(status_code=504, detail=f"arXiv 下载失败（{e}），请稍后重试")
+        raise HTTPException(status_code=504, detail=f"arXiv 下载失败（{e}），请稍后重试") from e
     return Response(
         content=data,
         media_type="application/pdf",
@@ -673,6 +851,27 @@ def arxiv_pdf(id: str = Query(..., description="arXiv 编号，如 2201.00978v1"
             "X-Arxiv-Source": base,
         },
     )
+
+
+# ---------------- 反馈（点赞/踩，P1-4） ----------------
+class FeedbackBody(BaseModel):
+    target: str
+    value: int = 1
+    reason: str = ""
+
+
+@app.post("/search/feedback")
+def post_feedback(body: FeedbackBody):
+    """点赞/踩反馈（同 target 幂等覆盖）。"""
+    if body.value not in (-1, 0, 1):
+        return JSONResponse({"ok": False, "msg": "value 只能是 -1/0/1"}, status_code=400)
+    r = feedback.record_feedback(body.target, body.value, body.reason)
+    return {"ok": True, "feedback": r, "summary": feedback.summary()}
+
+
+@app.get("/search/feedback")
+def get_feedback():
+    return {"ok": True, "summary": feedback.summary()}
 
 
 # ---------------- 模块五：引用图谱 + 综述 ----------------
@@ -688,9 +887,14 @@ def get_graph():
         return {"ok": True, "empty": True, "nodes": [], "links": []}
     papers = []
     for pid, p in papers_meta.items():
-        refs = CACHE.get(pid, {}).get("references", [])
-        papers.append({"id": pid, "title": p["title"], "filename": p.get("filename", ""),
-                       "references": refs})
+        parse = CACHE.get(pid, {})
+        meta = parse.get("meta", {})
+        papers.append({
+            "id": pid, "title": p["title"], "filename": p.get("filename", ""),
+            "references": parse.get("references", []),
+            "year": meta.get("year", ""), "venue": meta.get("venue", ""),
+            "authors": meta.get("authors", ""), "arxiv_id": meta.get("arxiv_id", ""),
+        })
     g = graph_engine.build_graph(papers)
     return {"ok": True, "empty": False, **g}
 
@@ -701,27 +905,66 @@ class SummaryBody(BaseModel):
 
 @app.post("/graph/summary")
 def graph_summary(body: SummaryBody):
-    """领域综述 + 未来方向，两段共用同一份摘要文本。
-
-    摘要只截前 600 字：多篇拼起来后 prompt 会迅速膨胀，而综述真正需要的
-    是「这篇在做什么」，不是实验细节和数字——把预算留给「哪几篇在同一个脉络上」。
-    """
+    """领域综述 + 未来方向：综述用摘要，未来方向用抽取的 Future Work 句子（不再凭空写）。"""
     scope = body.scope
-    texts = []
+    texts = []       # 摘要（供综述）
+    fw_texts = []    # Future Work 抽取（供未来方向）
     for pid in (scope or list(papers_meta)):
         if pid not in papers_meta:
             continue
         title = papers_meta[pid]["title"]
-        abs_ = CACHE.get(pid, {}).get("meta", {}).get("abstract", "")[:600]
+        parse = CACHE.get(pid, {})
+        abs_ = parse.get("meta", {}).get("abstract", "")[:600]
         texts.append(f"- 《{title}》摘要：{abs_ or '(无摘要)'}")
+        ideas = future_work.extract_future_work(parse)
+        if ideas:
+            fw_texts.append(f"- 《{title}》未来工作：" + "；".join(i["text"] for i in ideas[:3]))
     if not texts:
         return {"ok": False, "msg": "请先上传论文"}
     try:
         s = llm.write_summary("\n".join(texts))
-        fw = llm.future_ideas("\n".join(texts))
+        fw = llm.future_ideas("\n".join(fw_texts) if fw_texts else "\n".join(texts))
         return {"ok": True, "summary": s, "future": fw}
     except Exception as e:
         return {"ok": False, "msg": str(e)}
+
+
+@app.post("/graph/future-scan")
+def future_scan(body: SummaryBody):
+    """跨库聚合 Future Work idea 面板（仍开放；谁解决依赖 arXiv 追踪，见 P1-4）。"""
+    parses = {pid: CACHE[pid] for pid in (body.scope or list(papers_meta)) if pid in CACHE}
+    if not parses:
+        return {"ok": False, "msg": "请先上传论文"}
+    res = future_work.scan_library(parses)
+    return {"ok": True, **res}
+
+
+class SolveBody(BaseModel):
+    text: str = ""
+    keywords: list[str] = []
+    max_results: int = 3
+
+
+@app.post("/future-work/solve")
+def future_solve(body: SolveBody):
+    """P1-4「谁解决」：为一条 Future Work idea 到 arXiv 找候选论文。"""
+    q = " ".join(body.keywords or []) or (body.text or "")[:220]
+    if not q.strip():
+        return {"ok": False, "msg": "缺少 idea 内容"}
+    try:
+        items = arxiv_engine.search(q, max_results=max(3, body.max_results))
+    except Exception as e:
+        return {"ok": False, "msg": str(e)}
+    cands = []
+    for it in (items or [])[: body.max_results]:
+        cands.append({
+            "title": it.get("title", ""),
+            "url": it.get("url", ""),
+            "published": it.get("published", ""),
+            "authors": (it.get("authors") or [])[:4],
+            "reproducible": it.get("reproducible", False),
+        })
+    return {"ok": True, "query": q, "candidates": cands}
 
 
 # ---------------- 模块六：写作 Copilot ----------------
@@ -790,6 +1033,15 @@ def topology(kind: str = Form("mermaid"), prompt: str = Form("")):
 class AgentBody(BaseModel):
     query: str
     session_id: str = "default"
+    plan: dict | None = None
+
+
+@app.get("/agent/plan")
+def agent_plan(q: str = Query("", description="用户需求")):
+    """执行前的任务规划（Planner 角色）：返回有序工具步骤。"""
+    if not q.strip():
+        return {"ok": False, "msg": "缺少 q 参数"}
+    return {"ok": True, "plan": planner.make_plan(q)}
 
 
 @app.get("/agent/tools")
@@ -876,7 +1128,8 @@ def agent_chat(body: AgentBody):
     也会把这些原文当成自己之前说过的话。
     """
     hist = SESSIONS.get(body.session_id, [])
-    steps, result = agent.run_plan(body.query, history=hist, run_tool=_run_tool)
+    plan_in = body.plan or planner.make_plan(body.query)
+    steps, result = agent.run_plan(body.query, history=hist, run_tool=_run_tool, plan=plan_in)
     plan = result.get("plan") or []
     if not plan and steps:
         plan = [{"step": f"步骤{i + 1}", "tool": s["tool"], "action": s["action"]}
@@ -894,10 +1147,11 @@ def agent_chat(body: AgentBody):
 async def agent_chat_stream(body: AgentBody):
     """SSE 版 Agent：ReAct 每一步边执行边推送，前端可逐步渲染推理轨迹。"""
     hist = list(SESSIONS.get(body.session_id, []))
+    plan_in = body.plan or planner.make_plan(body.query)
 
     def gen():
         steps, result = [], {}
-        for ev, data in agent.run_plan_events(body.query, history=hist, run_tool=_run_tool):
+        for ev, data in agent.run_plan_events(body.query, history=hist, run_tool=_run_tool, plan=plan_in):
             if ev == "step":
                 steps.append(data)
                 yield "data: " + json.dumps({"step": data}, ensure_ascii=False) + "\n\n"

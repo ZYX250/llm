@@ -1,0 +1,69 @@
+{
+  "verified_at": "2026-12-18",
+  "note": "由已入库论文的 parse.json 汇总；OCR 页按 layout[].type=='ocr' 统计。",
+  "reproduce": "上传 pdf/ 下对应 PDF，解析完成后 GET /papers/{id}/parse；或查看 backend/papers/{id}/parse.json（该目录不入 git，本文件是入库证据摘要）。",
+  "papers": [
+    {
+      "paper_id": "54a4740881",
+      "filename": "1706.03762v1.pdf",
+      "title": "Attention Is All You Need",
+      "page_count": 15,
+      "used_ocr": false,
+      "ocr_pages": 0,
+      "ocr_ratio": 0.0,
+      "layout_types": {
+        "single": 15
+      },
+      "char_count": 41930,
+      "chunk_count": 58,
+      "sample_text_head": "Attention Is All You Need                               Ashish Vaswani∗      Noam Shazeer∗       Niki Parmar∗     Jakob Uszkoreit∗                           Goo"
+    },
+    {
+      "paper_id": "d9628f78d9",
+      "filename": "1706.03762v7.pdf",
+      "title": "Attention Is All You Need",
+      "page_count": 15,
+      "used_ocr": false,
+      "ocr_pages": 0,
+      "ocr_ratio": 0.0,
+      "layout_types": {
+        "single": 15
+      },
+      "char_count": 44838,
+      "chunk_count": 62,
+      "sample_text_head": "Provided proper attribution is provided, Google hereby grants permission to                      reproduce the tables and figures in this paper solely for use i"
+    },
+    {
+      "paper_id": "539b8da3e8",
+      "filename": "UnderstandingDeepLearning_02_09_26_C.pdf",
+      "title": "Understanding Deep Learning",
+      "page_count": 541,
+      "used_ocr": true,
+      "ocr_pages": 4,
+      "ocr_ratio": 0.007,
+      "layout_types": {
+        "single": 474,
+        "ocr": 4,
+        "double": 63
+      },
+      "char_count": 1565055,
+      "chunk_count": 2174,
+      "sample_text_head": "Understanding Deep Learning                             Simon J.D. Prince                              February 8, 2026           The most recent version of thi"
+    },
+    {
+      "paper_id": "67169c9277",
+      "filename": "1706.03762v1_img.pdf",
+      "title": "Attention Is All You Need",
+      "page_count": 15,
+      "used_ocr": true,
+      "ocr_pages": 15,
+      "ocr_ratio": 1.0,
+      "layout_types": {
+        "ocr": 15
+      },
+      "char_count": 34561,
+      "chunk_count": 51,
+      "sample_text_head": "Attention Is All You Need AshishVaswani* NoamShazeer* Niki Parmar* JakobUszkoreit* Google Brain Google Brain Google Research Google Research avaswani@google.com"
+    }
+  ]
+}

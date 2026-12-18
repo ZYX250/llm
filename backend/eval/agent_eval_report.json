@@ -1,0 +1,184 @@
+{
+  "mode": "offline-rule",
+  "n_tasks": 12,
+  "n_success": 12,
+  "task_success_rate": 1.0,
+  "multi_step_tasks": 2,
+  "multi_step_success_rate": 1.0,
+  "avg_planned_steps": 1.17,
+  "note": "离线：只验证规则规划器的工具选择与顺序，不代表线上回答质量。",
+  "rows": [
+    {
+      "query": "对比 BERT 与 Transformer 的继承关系",
+      "expect_tools": [
+        "rag_qa",
+        "graph_review"
+      ],
+      "planned_tools": [
+        "rag_qa",
+        "graph_review"
+      ],
+      "tool_recall": true,
+      "order_ok": true,
+      "params_ok": true,
+      "source": "rule",
+      "success": true
+    },
+    {
+      "query": "帮我写一篇领域综述",
+      "expect_tools": [
+        "graph_review"
+      ],
+      "planned_tools": [
+        "graph_review"
+      ],
+      "tool_recall": true,
+      "order_ok": true,
+      "params_ok": true,
+      "source": "rule",
+      "success": true
+    },
+    {
+      "query": "把这段内容翻译成中文",
+      "expect_tools": [
+        "read_translate"
+      ],
+      "planned_tools": [
+        "read_translate"
+      ],
+      "tool_recall": true,
+      "order_ok": true,
+      "params_ok": true,
+      "source": "rule",
+      "success": true
+    },
+    {
+      "query": "帮我检索 arXiv 上的 Transformer 论文",
+      "expect_tools": [
+        "arxiv_search"
+      ],
+      "planned_tools": [
+        "arxiv_search"
+      ],
+      "tool_recall": true,
+      "order_ok": true,
+      "params_ok": true,
+      "source": "rule",
+      "success": true
+    },
+    {
+      "query": "这篇论文的实验设置是什么",
+      "expect_tools": [
+        "rag_qa"
+      ],
+      "planned_tools": [
+        "rag_qa"
+      ],
+      "tool_recall": true,
+      "order_ok": true,
+      "params_ok": true,
+      "source": "rule",
+      "success": true
+    },
+    {
+      "query": "帮我检测重复版本",
+      "expect_tools": [
+        "dedup"
+      ],
+      "planned_tools": [
+        "dedup"
+      ],
+      "tool_recall": true,
+      "order_ok": true,
+      "params_ok": true,
+      "source": "rule",
+      "success": true
+    },
+    {
+      "query": "生成引用图谱并写综述",
+      "expect_tools": [
+        "graph_review"
+      ],
+      "planned_tools": [
+        "graph_review"
+      ],
+      "tool_recall": true,
+      "order_ok": true,
+      "params_ok": true,
+      "source": "rule",
+      "success": true
+    },
+    {
+      "query": "帮我写论文框架",
+      "expect_tools": [
+        "writing_copilot"
+      ],
+      "planned_tools": [
+        "writing_copilot"
+      ],
+      "tool_recall": true,
+      "order_ok": true,
+      "params_ok": true,
+      "source": "rule",
+      "success": true
+    },
+    {
+      "query": "对比 BERT 与 Transformer",
+      "expect_tools": [
+        "rag_qa",
+        "graph_review"
+      ],
+      "planned_tools": [
+        "rag_qa",
+        "graph_review"
+      ],
+      "tool_recall": true,
+      "order_ok": true,
+      "params_ok": true,
+      "source": "rule",
+      "success": true
+    },
+    {
+      "query": "帮我翻译并润色这段文本",
+      "expect_tools": [
+        "read_translate"
+      ],
+      "planned_tools": [
+        "read_translate"
+      ],
+      "tool_recall": true,
+      "order_ok": true,
+      "params_ok": true,
+      "source": "rule",
+      "success": true
+    },
+    {
+      "query": "这篇论文的β_1/β_2超参数是多少？",
+      "expect_tools": [
+        "rag_qa"
+      ],
+      "planned_tools": [
+        "rag_qa"
+      ],
+      "tool_recall": true,
+      "order_ok": true,
+      "params_ok": true,
+      "source": "rule",
+      "success": true
+    },
+    {
+      "query": "帮我分析这篇论文的创新点",
+      "expect_tools": [
+        "rag_qa"
+      ],
+      "planned_tools": [
+        "rag_qa"
+      ],
+      "tool_recall": true,
+      "order_ok": true,
+      "params_ok": true,
+      "source": "rule",
+      "success": true
+    }
+  ]
+}

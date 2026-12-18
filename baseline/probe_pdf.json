@@ -1,0 +1,958 @@
+{
+  "v1": {
+    "n_pages": 15,
+    "toc": [
+      [
+        1,
+        "1 Introduction",
+        1
+      ],
+      [
+        1,
+        "2 Background",
+        2
+      ],
+      [
+        1,
+        "3 Model Architecture",
+        2
+      ],
+      [
+        2,
+        "3.1 Encoder and Decoder Stacks",
+        2
+      ],
+      [
+        2,
+        "3.2 Attention",
+        3
+      ],
+      [
+        3,
+        "3.2.1 Scaled Dot-Product Attention",
+        3
+      ],
+      [
+        3,
+        "3.2.2 Multi-Head Attention",
+        4
+      ],
+      [
+        3,
+        "3.2.3 Applications of Attention in our Model",
+        4
+      ],
+      [
+        2,
+        "3.3 Position-wise Feed-Forward Networks",
+        5
+      ],
+      [
+        2,
+        "3.4 Embeddings and Softmax",
+        5
+      ],
+      [
+        2,
+        "3.5 Positional Encoding",
+        5
+      ],
+      [
+        1,
+        "4 Why Self-Attention",
+        5
+      ],
+      [
+        1,
+        "5 Training",
+        6
+      ],
+      [
+        2,
+        "5.1 Training Data and Batching",
+        6
+      ],
+      [
+        2,
+        "5.2 Hardware and Schedule",
+        7
+      ],
+      [
+        2,
+        "5.3 Optimizer",
+        7
+      ],
+      [
+        2,
+        "5.4 Regularization",
+        7
+      ],
+      [
+        1,
+        "6 Results",
+        7
+      ],
+      [
+        2,
+        "6.1 Machine Translation",
+        7
+      ],
+      [
+        2,
+        "6.2 Model Variations",
+        8
+      ],
+      [
+        2,
+        "6.3 English Constituency Parsing",
+        8
+      ],
+      [
+        1,
+        "7 Conclusion",
+        10
+      ]
+    ],
+    "n_toc": 22,
+    "page1_lines": [
+      {
+        "y0": 99.8,
+        "size": 17.2,
+        "text": "Attention Is All You Need",
+        "fonts": [
+          "NimbusRomNo9L-Medi"
+        ]
+      },
+      {
+        "y0": 184.5,
+        "size": 10.0,
+        "text": "Ashish Vaswani∗",
+        "fonts": [
+          "CMSY7",
+          "NimbusRomNo9L-Medi"
+        ]
+      },
+      {
+        "y0": 197.1,
+        "size": 10.0,
+        "text": "Google Brain",
+        "fonts": [
+          "NimbusRomNo9L-Regu"
+        ]
+      },
+      {
+        "y0": 208.2,
+        "size": 10.0,
+        "text": "avaswani@google.com",
+        "fonts": [
+          "SFTT1000"
+        ]
+      },
+      {
+        "y0": 184.5,
+        "size": 10.0,
+        "text": "Noam Shazeer∗",
+        "fonts": [
+          "CMSY7",
+          "NimbusRomNo9L-Medi"
+        ]
+      },
+      {
+        "y0": 197.1,
+        "size": 10.0,
+        "text": "Google Brain",
+        "fonts": [
+          "NimbusRomNo9L-Regu"
+        ]
+      },
+      {
+        "y0": 208.2,
+        "size": 10.0,
+        "text": "noam@google.com",
+        "fonts": [
+          "SFTT1000"
+        ]
+      },
+      {
+        "y0": 184.5,
+        "size": 10.0,
+        "text": "Niki Parmar∗",
+        "fonts": [
+          "CMSY7",
+          "NimbusRomNo9L-Medi"
+        ]
+      },
+      {
+        "y0": 197.1,
+        "size": 10.0,
+        "text": "Google Research",
+        "fonts": [
+          "NimbusRomNo9L-Regu"
+        ]
+      },
+      {
+        "y0": 208.2,
+        "size": 10.0,
+        "text": "nikip@google.com",
+        "fonts": [
+          "SFTT1000"
+        ]
+      },
+      {
+        "y0": 184.5,
+        "size": 10.0,
+        "text": "Jakob Uszkoreit∗",
+        "fonts": [
+          "CMSY7",
+          "NimbusRomNo9L-Medi"
+        ]
+      },
+      {
+        "y0": 197.1,
+        "size": 10.0,
+        "text": "Google Research",
+        "fonts": [
+          "NimbusRomNo9L-Regu"
+        ]
+      },
+      {
+        "y0": 208.2,
+        "size": 10.0,
+        "text": "usz@google.com",
+        "fonts": [
+          "SFTT1000"
+        ]
+      },
+      {
+        "y0": 234.5,
+        "size": 10.0,
+        "text": "Llion Jones∗",
+        "fonts": [
+          "CMSY7",
+          "NimbusRomNo9L-Medi"
+        ]
+      },
+      {
+        "y0": 247.0,
+        "size": 10.0,
+        "text": "Google Research",
+        "fonts": [
+          "NimbusRomNo9L-Regu"
+        ]
+      },
+      {
+        "y0": 258.2,
+        "size": 10.0,
+        "text": "llion@google.com",
+        "fonts": [
+          "SFTT1000"
+        ]
+      },
+      {
+        "y0": 234.5,
+        "size": 10.0,
+        "text": "Aidan N. Gomez∗†",
+        "fonts": [
+          "CMSY7",
+          "NimbusRomNo9L-Medi"
+        ]
+      },
+      {
+        "y0": 247.0,
+        "size": 10.0,
+        "text": "University of Toronto",
+        "fonts": [
+          "NimbusRomNo9L-Regu"
+        ]
+      },
+      {
+        "y0": 258.2,
+        "size": 10.0,
+        "text": "aidan@cs.toronto.edu",
+        "fonts": [
+          "SFTT1000"
+        ]
+      },
+      {
+        "y0": 234.5,
+        "size": 10.0,
+        "text": "Łukasz Kaiser∗",
+        "fonts": [
+          "CMSY7",
+          "NimbusRomNo9L-Medi"
+        ]
+      },
+      {
+        "y0": 247.0,
+        "size": 10.0,
+        "text": "Google Brain",
+        "fonts": [
+          "NimbusRomNo9L-Regu"
+        ]
+      },
+      {
+        "y0": 258.2,
+        "size": 10.0,
+        "text": "lukaszkaiser@google.com",
+        "fonts": [
+          "SFTT1000"
+        ]
+      },
+      {
+        "y0": 284.5,
+        "size": 10.0,
+        "text": "Illia Polosukhin∗",
+        "fonts": [
+          "CMSY7",
+          "NimbusRomNo9L-Medi"
+        ]
+      },
+      {
+        "y0": 297.3,
+        "size": 10.0,
+        "text": "illia.polosukhin@gmail.com",
+        "fonts": [
+          "SFTT1000"
+        ]
+      },
+      {
+        "y0": 336.6,
+        "size": 12.0,
+        "text": "Abstract",
+        "fonts": [
+          "NimbusRomNo9L-Medi"
+        ]
+      },
+      {
+        "y0": 361.2,
+        "size": 10.1,
+        "text": "The dominant sequence transduction models are based on complex recurrent or",
+        "fonts": [
+          "NimbusRomNo9L-Regu"
+        ]
+      },
+      {
+        "y0": 372.1,
+        "size": 10.1,
+        "text": "convolutional neural networks in an encoder-decoder conﬁguration. The best",
+        "fonts": [
+          "NimbusRomNo9L-Regu"
+        ]
+      },
+      {
+        "y0": 383.0,
+        "size": 10.1,
+        "text": "performing models also connect the encoder and decoder through an attention",
+        "fonts": [
+          "NimbusRomNo9L-Regu"
+        ]
+      },
+      {
+        "y0": 393.9,
+        "size": 10.1,
+        "text": "mechanism. We propose a new simple network architecture, the Transformer,",
+        "fonts": [
+          "NimbusRomNo9L-Regu"
+        ]
+      },
+      {
+        "y0": 405.0,
+        "size": 9.9,
+        "text": "based solely on attention mechanisms, dispensing with recurrence and convolution",
+        "fonts": [
+          "NimbusRomNo9L-Regu"
+        ]
+      },
+      {
+        "y0": 415.7,
+        "size": 10.1,
+        "text": "entirely. Experiments on two machine translation tasks show these models to",
+        "fonts": [
+          "NimbusRomNo9L-Regu"
+        ]
+      },
+      {
+        "y0": 426.7,
+        "size": 10.0,
+        "text": "be superior in quality while being more parallelizable and requiring signiﬁcantl",
+        "fonts": [
+          "NimbusRomNo9L-Regu"
+        ]
+      },
+      {
+        "y0": 437.5,
+        "size": 10.1,
+        "text": "less time to train. Our model achieves 28.4 BLEU on the WMT 2014 English-",
+        "fonts": [
+          "NimbusRomNo9L-Regu"
+        ]
+      },
+      {
+        "y0": 448.5,
+        "size": 10.1,
+        "text": "to-German translation task, improving over the existing best results, including",
+        "fonts": [
+          "NimbusRomNo9L-Regu"
+        ]
+      },
+      {
+        "y0": 459.5,
+        "size": 9.9,
+        "text": "ensembles by over 2 BLEU. On the WMT 2014 English-to-French translation task,",
+        "fonts": [
+          "NimbusRomNo9L-Regu"
+        ]
+      },
+      {
+        "y0": 470.4,
+        "size": 9.9,
+        "text": "our model establishes a new single-model state-of-the-art BLEU score of 41.0 aft",
+        "fonts": [
+          "NimbusRomNo9L-Regu"
+        ]
+      },
+      {
+        "y0": 481.2,
+        "size": 10.1,
+        "text": "training for 3.5 days on eight GPUs, a small fraction of the training costs of t",
+        "fonts": [
+          "NimbusRomNo9L-Regu"
+        ]
+      },
+      {
+        "y0": 492.2,
+        "size": 9.9,
+        "text": "best models from the literature. We show that the Transformer generalizes well t",
+        "fonts": [
+          "NimbusRomNo9L-Regu"
+        ]
+      },
+      {
+        "y0": 503.0,
+        "size": 10.0,
+        "text": "other tasks by applying it successfully to English constituency parsing both wit",
+        "fonts": [
+          "NimbusRomNo9L-Regu"
+        ]
+      },
+      {
+        "y0": 514.0,
+        "size": 10.0,
+        "text": "large and limited training data.",
+        "fonts": [
+          "NimbusRomNo9L-Regu"
+        ]
+      }
+    ],
+    "wide_table_pages": [
+      {
+        "page": 13,
+        "cols": 39,
+        "rows": 9
+      },
+      {
+        "page": 13,
+        "cols": 33,
+        "rows": 8
+      },
+      {
+        "page": 14,
+        "cols": 56,
+        "rows": 14
+      },
+      {
+        "page": 15,
+        "cols": 48,
+        "rows": 11
+      }
+    ],
+    "image_pages": [
+      {
+        "page": 3,
+        "n": 1
+      },
+      {
+        "page": 4,
+        "n": 2
+      }
+    ]
+  },
+  "v7": {
+    "n_pages": 15,
+    "toc": [
+      [
+        1,
+        "Introduction",
+        2
+      ],
+      [
+        1,
+        "Background",
+        2
+      ],
+      [
+        1,
+        "Model Architecture",
+        2
+      ],
+      [
+        2,
+        "Encoder and Decoder Stacks",
+        3
+      ],
+      [
+        2,
+        "Attention",
+        3
+      ],
+      [
+        3,
+        "Scaled Dot-Product Attention",
+        4
+      ],
+      [
+        3,
+        "Multi-Head Attention",
+        4
+      ],
+      [
+        3,
+        "Applications of Attention in our Model",
+        5
+      ],
+      [
+        2,
+        "Position-wise Feed-Forward Networks",
+        5
+      ],
+      [
+        2,
+        "Embeddings and Softmax",
+        5
+      ],
+      [
+        2,
+        "Positional Encoding",
+        6
+      ],
+      [
+        1,
+        "Why Self-Attention",
+        6
+      ],
+      [
+        1,
+        "Training",
+        7
+      ],
+      [
+        2,
+        "Training Data and Batching",
+        7
+      ],
+      [
+        2,
+        "Hardware and Schedule",
+        7
+      ],
+      [
+        2,
+        "Optimizer",
+        7
+      ],
+      [
+        2,
+        "Regularization",
+        7
+      ],
+      [
+        1,
+        "Results",
+        8
+      ],
+      [
+        2,
+        "Machine Translation",
+        8
+      ],
+      [
+        2,
+        "Model Variations",
+        8
+      ],
+      [
+        2,
+        "English Constituency Parsing",
+        9
+      ],
+      [
+        1,
+        "Conclusion",
+        10
+      ]
+    ],
+    "n_toc": 22,
+    "page1_lines": [
+      {
+        "y0": 72.9,
+        "size": 12.0,
+        "text": "Provided proper attribution is provided, Google hereby grants permission to",
+        "fonts": [
+          "NimbusRomNo9L-Regu"
+        ]
+      },
+      {
+        "y0": 86.8,
+        "size": 12.0,
+        "text": "reproduce the tables and figures in this paper solely for use in journalistic or",
+        "fonts": [
+          "NimbusRomNo9L-Regu"
+        ]
+      },
+      {
+        "y0": 100.8,
+        "size": 12.0,
+        "text": "scholarly works.",
+        "fonts": [
+          "NimbusRomNo9L-Regu"
+        ]
+      },
+      {
+        "y0": 148.8,
+        "size": 17.2,
+        "text": "Attention Is All You Need",
+        "fonts": [
+          "NimbusRomNo9L-Medi"
+        ]
+      },
+      {
+        "y0": 233.5,
+        "size": 10.0,
+        "text": "Ashish Vaswani∗",
+        "fonts": [
+          "CMSY7",
+          "NimbusRomNo9L-Medi"
+        ]
+      },
+      {
+        "y0": 246.0,
+        "size": 10.0,
+        "text": "Google Brain",
+        "fonts": [
+          "NimbusRomNo9L-Regu"
+        ]
+      },
+      {
+        "y0": 257.2,
+        "size": 10.0,
+        "text": "avaswani@google.com",
+        "fonts": [
+          "SFTT1000"
+        ]
+      },
+      {
+        "y0": 233.5,
+        "size": 10.0,
+        "text": "Noam Shazeer∗",
+        "fonts": [
+          "CMSY7",
+          "NimbusRomNo9L-Medi"
+        ]
+      },
+      {
+        "y0": 246.0,
+        "size": 10.0,
+        "text": "Google Brain",
+        "fonts": [
+          "NimbusRomNo9L-Regu"
+        ]
+      },
+      {
+        "y0": 257.2,
+        "size": 10.0,
+        "text": "noam@google.com",
+        "fonts": [
+          "SFTT1000"
+        ]
+      },
+      {
+        "y0": 233.5,
+        "size": 10.0,
+        "text": "Niki Parmar∗",
+        "fonts": [
+          "CMSY7",
+          "NimbusRomNo9L-Medi"
+        ]
+      },
+      {
+        "y0": 246.0,
+        "size": 10.0,
+        "text": "Google Research",
+        "fonts": [
+          "NimbusRomNo9L-Regu"
+        ]
+      },
+      {
+        "y0": 257.2,
+        "size": 10.0,
+        "text": "nikip@google.com",
+        "fonts": [
+          "SFTT1000"
+        ]
+      },
+      {
+        "y0": 233.5,
+        "size": 10.0,
+        "text": "Jakob Uszkoreit∗",
+        "fonts": [
+          "CMSY7",
+          "NimbusRomNo9L-Medi"
+        ]
+      },
+      {
+        "y0": 246.0,
+        "size": 10.0,
+        "text": "Google Research",
+        "fonts": [
+          "NimbusRomNo9L-Regu"
+        ]
+      },
+      {
+        "y0": 257.2,
+        "size": 10.0,
+        "text": "usz@google.com",
+        "fonts": [
+          "SFTT1000"
+        ]
+      },
+      {
+        "y0": 283.5,
+        "size": 10.0,
+        "text": "Llion Jones∗",
+        "fonts": [
+          "CMSY7",
+          "NimbusRomNo9L-Medi"
+        ]
+      },
+      {
+        "y0": 296.0,
+        "size": 10.0,
+        "text": "Google Research",
+        "fonts": [
+          "NimbusRomNo9L-Regu"
+        ]
+      },
+      {
+        "y0": 307.2,
+        "size": 10.0,
+        "text": "llion@google.com",
+        "fonts": [
+          "SFTT1000"
+        ]
+      },
+      {
+        "y0": 283.5,
+        "size": 10.0,
+        "text": "Aidan N. Gomez∗†",
+        "fonts": [
+          "CMSY7",
+          "NimbusRomNo9L-Medi"
+        ]
+      },
+      {
+        "y0": 296.0,
+        "size": 10.0,
+        "text": "University of Toronto",
+        "fonts": [
+          "NimbusRomNo9L-Regu"
+        ]
+      },
+      {
+        "y0": 307.2,
+        "size": 10.0,
+        "text": "aidan@cs.toronto.edu",
+        "fonts": [
+          "SFTT1000"
+        ]
+      },
+      {
+        "y0": 283.5,
+        "size": 10.0,
+        "text": "Łukasz Kaiser∗",
+        "fonts": [
+          "CMSY7",
+          "NimbusRomNo9L-Medi"
+        ]
+      },
+      {
+        "y0": 296.0,
+        "size": 10.0,
+        "text": "Google Brain",
+        "fonts": [
+          "NimbusRomNo9L-Regu"
+        ]
+      },
+      {
+        "y0": 307.2,
+        "size": 10.0,
+        "text": "lukaszkaiser@google.com",
+        "fonts": [
+          "SFTT1000"
+        ]
+      },
+      {
+        "y0": 333.5,
+        "size": 10.0,
+        "text": "Illia Polosukhin∗‡",
+        "fonts": [
+          "CMSY7",
+          "NimbusRomNo9L-Medi"
+        ]
+      },
+      {
+        "y0": 346.3,
+        "size": 10.0,
+        "text": "illia.polosukhin@gmail.com",
+        "fonts": [
+          "SFTT1000"
+        ]
+      },
+      {
+        "y0": 385.6,
+        "size": 12.0,
+        "text": "Abstract",
+        "fonts": [
+          "NimbusRomNo9L-Medi"
+        ]
+      },
+      {
+        "y0": 413.3,
+        "size": 10.1,
+        "text": "The dominant sequence transduction models are based on complex recurrent or",
+        "fonts": [
+          "NimbusRomNo9L-Regu"
+        ]
+      },
+      {
+        "y0": 424.2,
+        "size": 10.1,
+        "text": "convolutional neural networks that include an encoder and a decoder. The best",
+        "fonts": [
+          "NimbusRomNo9L-Regu"
+        ]
+      },
+      {
+        "y0": 435.2,
+        "size": 10.1,
+        "text": "performing models also connect the encoder and decoder through an attention",
+        "fonts": [
+          "NimbusRomNo9L-Regu"
+        ]
+      },
+      {
+        "y0": 446.1,
+        "size": 10.1,
+        "text": "mechanism. We propose a new simple network architecture, the Transformer,",
+        "fonts": [
+          "NimbusRomNo9L-Regu"
+        ]
+      },
+      {
+        "y0": 457.1,
+        "size": 9.9,
+        "text": "based solely on attention mechanisms, dispensing with recurrence and convolution",
+        "fonts": [
+          "NimbusRomNo9L-Regu"
+        ]
+      },
+      {
+        "y0": 467.9,
+        "size": 10.1,
+        "text": "entirely. Experiments on two machine translation tasks show these models to",
+        "fonts": [
+          "NimbusRomNo9L-Regu"
+        ]
+      },
+      {
+        "y0": 478.8,
+        "size": 10.0,
+        "text": "be superior in quality while being more parallelizable and requiring significant",
+        "fonts": [
+          "NimbusRomNo9L-Regu"
+        ]
+      },
+      {
+        "y0": 489.7,
+        "size": 10.1,
+        "text": "less time to train. Our model achieves 28.4 BLEU on the WMT 2014 English-",
+        "fonts": [
+          "NimbusRomNo9L-Regu"
+        ]
+      },
+      {
+        "y0": 500.6,
+        "size": 10.1,
+        "text": "to-German translation task, improving over the existing best results, including",
+        "fonts": [
+          "NimbusRomNo9L-Regu"
+        ]
+      },
+      {
+        "y0": 511.7,
+        "size": 9.9,
+        "text": "ensembles, by over 2 BLEU. On the WMT 2014 English-to-French translation task,",
+        "fonts": [
+          "NimbusRomNo9L-Regu"
+        ]
+      },
+      {
+        "y0": 522.6,
+        "size": 9.9,
+        "text": "our model establishes a new single-model state-of-the-art BLEU score of 41.8 aft",
+        "fonts": [
+          "NimbusRomNo9L-Regu"
+        ]
+      },
+      {
+        "y0": 533.3,
+        "size": 10.1,
+        "text": "training for 3.5 days on eight GPUs, a small fraction of the training costs of t",
+        "fonts": [
+          "NimbusRomNo9L-Regu"
+        ]
+      }
+    ],
+    "wide_table_pages": [
+      {
+        "page": 13,
+        "cols": 39,
+        "rows": 9
+      },
+      {
+        "page": 13,
+        "cols": 33,
+        "rows": 8
+      },
+      {
+        "page": 14,
+        "cols": 56,
+        "rows": 14
+      },
+      {
+        "page": 15,
+        "cols": 48,
+        "rows": 11
+      }
+    ],
+    "image_pages": [
+      {
+        "page": 3,
+        "n": 1
+      },
+      {
+        "page": 4,
+        "n": 2
+      }
+    ]
+  }
+}

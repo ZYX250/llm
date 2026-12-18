@@ -1,0 +1,52 @@
+# 本地一键验证清单（VERIFY）
+
+> 在本机依次执行以下命令，全部通过即代表改造无回归。预期输出写在各条下。
+
+## 1. 后端测试（83 条）
+
+```cmd
+cd backend
+.venv\Scripts\python.exe -m pytest tests -q
+```
+预期：`83 passed`（解析质量 8 + diff 4 + future_work 4 + rerank 4 + planner 7 + critic 5 + feedback 3 + graph_evidence 3 + endpoints 12 + 原有 24 + agent 3 + reviewer 6）。
+
+## 1.1 Agent 任务成功率评测（离线）
+
+```cmd
+cd backend
+.venv\Scripts\python.exe eval\agent_eval.py
+```
+预期：`task_success_rate: 1.0`（12/12，离线规则规划；多步任务 2/2）。<br>
+线上全链路（需要 `.env` API Key 与已入库论文）：`python eval/agent_eval.py --live`。
+
+## 2. 前端脚本语法（可选）
+
+```cmd
+cd frontend
+node sfc_check.mjs src\App.vue src\components\PdfReader.vue
+```
+预期：三行 `SFC OK ...`（模板语法编译通过；`npm run build` 的模板校验环节等价）。
+
+## 3. 前端构建（关键）
+
+```cmd
+cd frontend
+npm install
+npm run build
+```
+预期：无报错，产出 `dist/`。
+
+## 4. 检索评测（可选）
+
+```cmd
+cd backend
+.venv\Scripts\python.exe eval\run_eval.py
+```
+预期：`recall@5=1.0`、`recall@10=1.0`、`mrr≈0.88`、`nDCG@5≈0.83`，产出 `eval/eval_report.json`。
+
+## 5. 一键启动（联调）
+
+```cmd
+python start.py          # 或 docker compose up --build
+```
+访问 `http://localhost:5173`，按 `docs/FRONTEND_INTEGRATION.md` §6 验收清单逐项点验。
