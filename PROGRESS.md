@@ -74,7 +74,7 @@
 ## 下一步（按 ROI）
 1. **P0-1~5 阅读交互**（PDF.js 原版渲染、引用跳转、联动滚动、划词翻译、KaTeX）——已完成；下一步优先公网部署（2.4）+ 演示视频（2.2）。
 2. P1-3/P1-4 图谱 + arXiv 追踪/点赞/一键入库（补齐模块四、创新 10%）。
-3. P2-1 Planner→Executor→Critic + P2-2 rerank（Agent 35% 主战场）。
+3. P2-1 Planner→Executor→Writer→Critic 多角色状态机 + P2-2 rerank（Agent 35% 主战场）。
 4. P2-3~5 Docker/前端拆分/CI；P3 文档/视频/答辩。
 
 ## 关键证据文件

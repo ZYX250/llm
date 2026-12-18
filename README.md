@@ -165,7 +165,7 @@ npm run dev
 cd backend
 .venv\Scripts\python.exe -m pytest tests -q
 ```
-预期 `83 passed`，覆盖解析质量、语义去重、RRF 检索、版本 diff、Future Work、rerank、Planner/Critic、Agent 计划执行与 Critic 重答、评审只读端点、引用图谱与抗幻觉引用校验。
+预期 `83 passed`，覆盖解析质量、语义去重、RRF 检索、版本 diff、Future Work、rerank、Planner/Critic、Agent 多角色状态机与 token 流式、评审只读端点、引用图谱与抗幻觉引用校验。
 
 测试优先读取仓库 `pdf/` 下的官方测试集，CI 无需本地 `backend/papers` 也能跑通。
 
