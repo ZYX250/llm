@@ -1,7 +1,7 @@
 ﻿# pack.ps1 —— 生成比赛提交用 ZIP
 #
 # 显式排除：真实密钥 .env、虚拟环境 .venv、node_modules、各类缓存、用户上传的论文、
-#           向量库、构建产物、遗留 _old 文件、ngrok.exe。
+#           向量库、构建产物、遗留 _old 文件、ngrok.exe；另排除仓库专用的官方测试集 pdf/ 与基础证据 baseline/。
 # 打包完成后会重新读回 ZIP 条目做一次“泄漏检查”，一旦发现 .env / .venv 等立即报错退出。
 #
 # 用法：
@@ -22,7 +22,7 @@ if (-not $Output) { $Output = Join-Path $root "llm_competition.zip" }
 # 目录级排除（按路径段精确匹配，不误伤同名文件）
 $excludeDirNames = @(
     ".git", ".venv", "node_modules", "__pycache__", ".pytest_cache",
-    ".cache", "chroma_db", "papers", "dist", ".vscode"
+    ".cache", "chroma_db", "papers", "dist", ".vscode", "pdf", "baseline"
 )
 
 # 文件级排除（-like 通配）
@@ -108,11 +108,12 @@ try {
         foreach ($e in $zip.Entries) {
             $name = ($e.FullName -split '/')[-1]
             $full = $e.FullName
+            $norm = $full -replace '\\', '/'
             if ($name -eq ".env" -or $name -eq "ngrok.exe" -or $name -like "*.old") { $bad += $full }
             if ($name -eq "reviewer_access.txt" -or $name -like "*.log" -or $name -eq "ngrok_launch.bat" -or $name -eq "DEMO_VIDEO_SCRIPT.md") { $bad += $full }
-            if ($full -match "(^|/)(\.venv|node_modules|\.git|\.cache|chroma_db)/") { $bad += $full }
+            if ($norm -match "(^|/)(\.venv|node_modules|\.git|\.cache|chroma_db)/") { $bad += $full }
             # 根目录文档必须排除（Technical_Document.pdf 除外）：作品介绍走官网槽位
-            if ($full -notmatch "/" -and $full -match "\.(pdf|docx|doc)$" -and ($ROOT_DOC_ALLOW -notcontains $full)) { $bad += $full }
+            if ($norm -notmatch "/" -and $norm -match "\.(pdf|docx|doc)$" -and ($ROOT_DOC_ALLOW -notcontains $full)) { $bad += $full }
             # 条目名出现制图符号区字符（U+2500–U+257F）说明是 GBK 乱码：5.1 的 Compress-Archive 干的
             if ($full -match "[\u2500-\u257F]") { $bad += ("乱码条目名：" + $full) }
         }

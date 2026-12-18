@@ -151,6 +151,8 @@ npm run dev
 - `1706.03762v1_img.pdf` —— 图像扫描件（OCR）
 - `UnderstandingDeepLearning_02_09_26_C.pdf` —— 541 页长教材（分块/索引/异步进度）
 
+`pdf/` 与 `baseline/` 保留在 GitHub 仓库用于复现与证据核验，不进入提交 ZIP（`pack.ps1` 已排除）。
+
 ## 验证要点（对应评审）
 - **Agent/工作流（35%）**：`/agent/plan` 产出有序计划，`/agent/chat` 与 `/agent/chat/stream` 按计划顺序执行工具（SSE trace），最终回答过 Critic（fail 自动重答一次），会话记忆落盘；无 plan 时保留 ReAct 多轮兜底
 - **抗幻觉 RAG**：混合检索（RRF 融合定序）+ 回答带 `[1][2]` 引用编号 + **程序判定层**（引用越界判 fail、数值无出处判 fail、误引判 warn）+ 置信度分级
@@ -179,7 +181,7 @@ cd backend
 - `docs/RELATED_WORK.md`：与 Self-RAG / CRAG / CoVe / ALCE / GraphRAG / PaperQA2 等工作的关系与差异化主张。
 - 复现命令：`python eval/run_eval.py`、`python eval/critic_eval.py`、`python eval/agent_eval.py`。
 
-打提交包（自动排除 `.env`、`.venv`、`node_modules`、`.cache`、`chroma_db`、`papers`、`dist`、`*_old*`、`ngrok.exe`；打包后会回读 ZIP 做泄漏检查，命中敏感文件即报错并删除产物）：
+打提交包（自动排除 `.env`、`.venv`、`node_modules`、`.cache`、`chroma_db`、`papers`、`dist`、`pdf`、`baseline`、`*_old*`、`ngrok.exe`；打包后会回读 ZIP 做泄漏检查，命中敏感文件即报错并删除产物）：
 ```powershell
 powershell -ExecutionPolicy Bypass -File .\pack.ps1
 ```
