@@ -1,4 +1,7 @@
-﻿7ea685a pack: keep only judge-facing docs in submission ZIP
+﻿0463f6b fix: align TOC, clamp translation popup, mark PDF.js doc raw, guard duplicate startup
+37d0609 docs: add 7-minute demo video script with project mapping
+afc39c7 docs: refresh commit history snapshot
+7ea685a pack: keep only judge-facing docs in submission ZIP
 3d9c056 docs: refresh commit history snapshot
 3e13e3e pack: include only latest technical document PDF in submission ZIP
 1ed18d4 docs: align upload baseline inclusion and video slot; refresh commit history
