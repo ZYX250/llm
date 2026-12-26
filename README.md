@@ -18,7 +18,7 @@ llm_competition/
 ├── deploy_demo.ps1      # 本地 Windows 一键演示（含 ngrok 隧道，适合现场答辩）
 ├── README.md
 ├── docs/                # TECHNICAL / EVALUATION / RELATED_WORK / DEFENSE / INNOVATION / VIDEO_SCRIPT
-├── doc/                 # 技术文档 v3：Technical_Document.pdf + Technical_Document_v3.docx（2026-12-18）
+├── doc/                 # 技术文档 v4（PDF 29 页）：Technical_Document.pdf（主文档）+ Technical_Document_v4.docx/.md；v3 归档为 Technical_Document_v3.pdf/.docx
 ├── backend/
 │   ├── main.py            # FastAPI 应用与全部路由（含持久化/异步解析/Agent多步）
 │   ├── llm.py             # 大模型封装（含磁盘结果缓存）
