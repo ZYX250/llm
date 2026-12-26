@@ -44,7 +44,7 @@
 
 - 默认 ReAct live 已于 2026-12-26 重跑：12/12 `plan_source=react`、工具召回/顺序 12/12、端到端 8/12；固定 Planner 的 12/12（平均初始计划 1.75 步）仍可在 `agent_eval_report_live_planner.json` 复核，但不能再作为默认路径成绩。现场重跑：`python eval/agent_eval.py --live --out eval/agent_eval_report_react_live.json`（会消耗 API Key，需已入库论文）。
 - 检索指标为单篇 v7 的 12 题 sparse-only；离线重排为关键词版；真实 cross-encoder 结果见 `rerank_eval_report.json`（MRR 0.8819→0.9167）。语义核验由 LLM 裁判实现，只核验带引用句子、不是独立 NLI；溯源锚点为页级。
-- 解析与前端的已知边界（公式行级文本、复杂表格与扫描件空格、附录未单独结构化、PDF 模式无文本层、按比例联动滚动、反馈未接入排序、单用户与无业务鉴权）完整披露见 `docs/EVALUATION.md` §5–6 与 `docs/DEFENSE.md` §29；类型检查/ESLint 与 KaTeX 本地化已补齐（`vue-tsc`、`eslint`、`frontend/public/katex/`）。逐项现场核验路径见 `docs/VALIDATION.md`。
+- 解析与前端的已知边界（公式行级文本、复杂表格与扫描件空格、附录未单独结构化、PDF 模式无文本层、按比例联动滚动、反馈未接入排序、单用户与无业务鉴权）完整披露见 `docs/EVALUATION.md` §5–6；类型检查/ESLint 与 KaTeX 本地化已补齐（`vue-tsc`、`eslint`、`frontend/public/katex/`）。逐项现场核验路径见 `docs/VALIDATION.md`。
 - 性能量化已补：`docs/PERFORMANCE.md` 与 `backend/eval/bench_perf_report.json`（541 页长书真实解析、合成图计算的后端耗时），但**前端渲染帧率与多文档并发压测仍缺**，不以合成数据替代。
 
 ## 六、一键复现

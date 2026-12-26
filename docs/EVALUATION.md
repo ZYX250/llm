@@ -186,4 +186,4 @@ cd backend
 - 报告：`backend/eval/eval_report.json`、`rerank_eval_report.json`、`critic_eval_report.json`、`agent_eval_report.json`（离线）、`agent_eval_report_live.json`（默认 ReAct 8/12、工具召回/顺序 12/12）、`agent_eval_report_live_planner.json`（固定 Planner 历史 12/12）、`answer_eval_report.json`
 - 解析/OCR 证据：`baseline/ocr_check.json`
 - 相关工作定位：`docs/RELATED_WORK.md`
-- 测试清单：`VERIFY.md`；答辩口径：`docs/DEFENSE.md`
+- 测试清单：`VERIFY.md`

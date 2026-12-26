@@ -71,4 +71,4 @@ cd backend
 ```cmd
 python start.py          # 或 docker compose up --build
 ```
-访问 `http://localhost:5173`，按 `docs/FRONTEND_INTEGRATION.md` §6 验收清单逐项点验。
+访问 `http://localhost:5173`，按前端页面（文献库/阅读/问答/图谱/写作/Agent）逐项点验。

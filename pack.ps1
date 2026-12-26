@@ -41,6 +41,12 @@ $ROOT_DOC_ALLOW = @("Technical_Document.pdf")
 # 官网 2.3 只要求最新 PDF；把多个版本/源文件塞进代码包会让评委分不清哪个是准的。
 $DOC_ALLOW = "doc\Technical_Document.pdf"
 
+# docs/ 只携带评审相关证据文档；内部准备/旧摘要 md 留在仓库，不随包提交。
+$DOCS_MD_ALLOW = @(
+    "EVALUATION.md", "EVIDENCE_INDEX.md", "INNOVATION.md", "PERFORMANCE.md",
+    "RELATED_WORK.md", "USER_STUDY_PROTOCOL.md", "VALIDATION.md"
+)
+
 # 额外的单个文件（任何情况下都不进包，包括 -IncludeNotes）
 # DEMO_VIDEO_SCRIPT.md 是内部拍摄脚本，含「应急预案/预置答案/静态截图」等录制期话术，
 # 一旦随包交给评委，会被误读为「演示非实时运行」，属于交付风险，必须排除。
@@ -85,6 +91,10 @@ try {
         if (-not $isExcludedFile -and $segs.Count -ge 2 -and $segs[0] -eq "doc" -and $rel -ne $DOC_ALLOW) {
             $isExcludedFile = $true
         }
+        # docs/ 仅保留评审相关 md；内部准备/旧摘要留在仓库
+        if (-not $isExcludedFile -and $segs.Count -ge 2 -and $segs[0] -eq "docs" -and $f.Extension.ToLower() -eq ".md" -and ($DOCS_MD_ALLOW -notcontains $f.Name)) {
+            $isExcludedFile = $true
+        }
 
         if ($inExcludedDir -or $isExcludedFile) {
             $skipped.Add($rel) | Out-Null
@@ -115,7 +125,7 @@ try {
     try {
         $bad = @()
         foreach ($e in $zip.Entries) {
-            $name = ($e.FullName -split '/')[-1]
+            $name = ($e.FullName -split '[/\\]')[-1]
             $full = $e.FullName
             $norm = $full -replace '\\', '/'
             if ($name -eq ".env" -or $name -eq "ngrok.exe" -or $name -like "*.old") { $bad += $full }
@@ -125,6 +135,8 @@ try {
             if ($norm -notmatch "/" -and $norm -match "\.(pdf|docx|doc)$" -and ($ROOT_DOC_ALLOW -notcontains $full)) { $bad += $full }
             # doc/ 只能有最新版 PDF；旧版本/源文件不得进包
             if ($norm -match "^doc/" -and $norm -ne "doc/Technical_Document.pdf") { $bad += $full }
+            # docs/ 的 md 只能是评审相关文档
+            if ($norm -match "^docs/.*\.md$" -and ($DOCS_MD_ALLOW -notcontains $name)) { $bad += $full }
             # 条目名出现制图符号区字符（U+2500–U+257F）说明是 GBK 乱码：5.1 的 Compress-Archive 干的
             if ($full -match "[\u2500-\u257F]") { $bad += ("乱码条目名：" + $full) }
         }
