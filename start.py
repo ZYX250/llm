@@ -27,9 +27,23 @@ def wait_port(port, timeout=40):
     return False
 
 
+def port_in_use(port):
+    try:
+        s = socket.create_connection(("127.0.0.1", port), 0.5)
+        s.close()
+        return True
+    except OSError:
+        return False
+
+
 def main():
     if not os.path.exists(PY):
         print("未找到后端虚拟环境，请先在 backend 下创建 .venv 并安装 requirements.txt")
+        return
+    busy = [p for p in (8000, 5173) if port_in_use(p)]
+    if busy:
+        print("检测到端口已被占用：" + "、".join(str(p) for p in busy))
+        print("已有服务在运行，请直接访问 http://localhost:5173；如需重启，请先关闭旧服务。")
         return
     procs = []
     try:

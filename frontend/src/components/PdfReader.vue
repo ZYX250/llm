@@ -26,7 +26,7 @@
 </template>
 
 <script lang="ts">
-import { defineComponent } from 'vue'
+import { defineComponent, markRaw } from 'vue'
 // PDF.js 渲染（原版版式）。单页模式与连续滚动懒加载模式共用一套文档句柄。
 // 版本锁定 pdfjs-dist 4.10.38：worker 为 build/pdf.worker.min.mjs（v4 命名）。
 import * as pdfjsLib from 'pdfjs-dist'
@@ -69,7 +69,7 @@ export default defineComponent({
           try { await this.doc.destroy() } catch { /* ignore */ }
         }
         this.rendered = {}; this.rendering = {}; this.pageCanvases = {}
-        this.doc = await pdfjsLib.getDocument(this.src).promise
+        this.doc = markRaw(await pdfjsLib.getDocument(this.src).promise)
         this.total = this.doc.numPages
         this.page = Math.max(1, Math.min(this.total, Number(this.initialPage) || 1))
         await this.$nextTick()

@@ -409,7 +409,7 @@ def paper_figure(pid: str, idx: int):
         return JSONResponse({"ok": False, "msg": "原 PDF 缺失"}, status_code=404)
     info = imgs[idx]
     try:
-        import fitz
+        import pymupdf as fitz
         doc = fitz.open(str(path))
         try:
             page = doc[int(info.get("page", 1)) - 1]

@@ -154,20 +154,22 @@
           </div>
 
           <div v-if="citeNotice" class="cite-notice">{{ citeNotice }}</div>
-
-          <div v-if="showSelPop" class="sel-pop" :style="{ left: selPos.x + 'px', top: (selPos.y + 12) + 'px' }">
-            <div class="sel-pop-head">🈯 划词翻译 <button class="sel-pop-close" @click="closeSelPop">×</button></div>
-            <div class="sel-pop-body">{{ selText }}</div>
-            <div v-if="selTrans" class="sel-pop-trans">{{ selTrans }}</div>
-            <button v-else class="btn small" :disabled="selBusy" @click="translateSelection">{{ selBusy ? "翻译中…" : "翻译选中文字" }}</button>
-          </div>
-          <div v-if="citePop" class="cite-pop" :style="{ left: citePop.x + 'px', top: (citePop.y + 12) + 'px' }">
-            <div class="cite-pop-head">📚 参考文献 [{{ citePop.n }}] <button class="sel-pop-close" @click="citePop = null">×</button></div>
-            <div class="cite-pop-body">{{ citePop.text }}</div>
-            <button class="btn small" @click="focusRef(citePop.n)">在参考文献列表中定位</button>
-          </div>
         </div>
       </div>
+
+      <Teleport to="body">
+        <div v-if="showSelPop" class="sel-pop" :style="{ left: selPos.x + 'px', top: selPos.y + 'px' }">
+          <div class="sel-pop-head">🈯 划词翻译 <button class="sel-pop-close" @click="closeSelPop">×</button></div>
+          <div class="sel-pop-body">{{ selText }}</div>
+          <div v-if="selTrans" class="sel-pop-trans">{{ selTrans }}</div>
+          <button v-else class="btn small" :disabled="selBusy" @click="translateSelection">{{ selBusy ? "翻译中…" : "翻译选中文字" }}</button>
+        </div>
+        <div v-if="citePop" class="cite-pop" :style="{ left: citePop.x + 'px', top: citePop.y + 'px' }">
+          <div class="cite-pop-head">📚 参考文献 [{{ citePop.n }}] <button class="sel-pop-close" @click="citePop = null">×</button></div>
+          <div class="cite-pop-body">{{ citePop.text }}</div>
+          <button class="btn small" @click="focusRef(citePop.n)">在参考文献列表中定位</button>
+        </div>
+      </Teleport>
     </div>
   </section>
 </template>
@@ -331,10 +333,38 @@ export default defineComponent({
       this.translating = false
       if (r.ok) { this.readTranslated = r.translated; this.mode = 'dual' }
     },
+    popupPosition(x: number, y: number, above = 0) {
+      const margin = 12
+      const width = Math.min(320, window.innerWidth - margin * 2)
+      const height = 280
+      const left = Math.max(margin, Math.min(x, window.innerWidth - width - margin))
+      let top = y
+      if (top + height > window.innerHeight - margin) {
+        top = above > 0 ? above - height - 10 : window.innerHeight - height - margin
+      }
+      return { x: left, y: Math.max(margin, top) }
+    },
     onReadMouseUp(e: any) {
-      const sel = window.getSelection ? window.getSelection().toString().trim() : ''
+      const selection = window.getSelection ? window.getSelection() : null
+      const sel = selection ? selection.toString().trim() : ''
       if (sel && sel.length > 1 && sel.length < 500) {
-        this.selText = sel; this.selPos = { x: e.clientX, y: e.clientY }
+        let x = e.clientX
+        let y = e.clientY + 12
+        let above = 0
+        try {
+          if (selection && selection.rangeCount > 0) {
+            const rect = selection.getRangeAt(0).getBoundingClientRect()
+            if (rect && (rect.width || rect.height)) {
+              x = rect.left
+              y = rect.bottom + 10
+              above = rect.top
+            }
+          }
+        } catch {
+          // 选区跨节点时退回鼠标位置
+        }
+        this.selText = sel
+        this.selPos = this.popupPosition(x, y, above)
         this.selTrans = ''; this.selBusy = false; this.showSelPop = true
       } else if (!(e.target && e.target.closest && e.target.closest('.sel-pop'))) {
         this.showSelPop = false
@@ -376,7 +406,7 @@ export default defineComponent({
       if (!el) return
       const n = parseInt(el.getAttribute('data-n'), 10)
       const ref = this.readRefs.find((r: any) => String(r.idx) === String(n)) || this.readRefs[n - 1]
-      this.citePop = { n, text: ref ? ref.text : '未找到该参考文献条目', x: e.clientX, y: e.clientY }
+      this.citePop = { n, text: ref ? ref.text : '未找到该参考文献条目', ...this.popupPosition(e.clientX, e.clientY + 12) }
       this.focusRef(n)
     },
     focusRef(n: number) {

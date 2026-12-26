@@ -20,7 +20,7 @@ import hashlib
 import os
 import re
 
-import fitz  # PyMuPDF
+import pymupdf as fitz  # PyMuPDF
 
 import pdf_layout
 
