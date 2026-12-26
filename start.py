@@ -46,11 +46,11 @@ def main():
         ok_b = wait_port(8000)
         ok_f = wait_port(5173)
         if ok_b and ok_f:
-            print("\n✅ 科研助手 Agent 系统已启动：")
-            print("   → 访问 http://localhost:5173")
+            print("\n[OK] 科研助手 Agent 系统已启动：")
+            print("   访问 http://localhost:5173")
             print("   后端接口：http://localhost:8000  (docs: /docs)")
         else:
-            print("\n⚠ 未完全就绪：后端" + ("OK" if ok_b else "失败")
+            print("\n[WARN] 未完全就绪：后端" + ("OK" if ok_b else "失败")
                   + " / 前端" + ("OK" if ok_f else "失败"))
         print("按 Ctrl+C 停止服务 ...")
 
