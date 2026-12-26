@@ -5,7 +5,7 @@
 ## A. Agent 技术深度（35%）
 
 1. **为什么需要 Planner/Critic 而不是直接 RAG？**
-   直接 RAG 无法解释「为什么选这个工具、答案凭什么可信」。本作品在有 API Key 时默认走 **ReAct Function Calling**：模型通过 `tools` schema 自主发起多轮 `tool_calls`，观察工具结果后继续调用或收敛；同时保留多角色 AgentStateMachine（PlannerAgent→ExecutorAgent→WriterAgent→CriticAgent）作为无 Key/异常回退，PlannerAgent 产出带参计划，ExecutorAgent 执行工具，WriterAgent 撰写（token 流式），CriticAgent 做引用/数值/目标四重校验并触发重写；状态迁移通过 SSE 暴露。2026-12-18 线上 12 任务在固定规划路径实测 12/12、平均初始计划 1.75 步。证据：`tool_schemas.py`、`agent.py`、`planner.py`、`critic.py`、110 条测试、`eval/agent_eval_report_live.json`。
+   直接 RAG 无法解释「为什么选这个工具、答案凭什么可信」。本作品在有 API Key 时默认走 **ReAct Function Calling**：模型通过 `tools` schema 自主发起多轮 `tool_calls`，观察工具结果后继续调用或收敛；同时保留多角色 AgentStateMachine（PlannerAgent→ExecutorAgent→WriterAgent→CriticAgent）作为无 Key/异常回退，PlannerAgent 产出带参计划，ExecutorAgent 执行工具，WriterAgent 撰写（token 流式），CriticAgent 做引用/数值/目标四重校验并触发重写；状态迁移通过 SSE 暴露。2026-12-18 线上 12 任务在固定规划路径实测 12/12、平均初始计划 1.75 步。证据：`tool_schemas.py`、`agent.py`、`planner.py`、`critic.py`、113 条测试、`eval/agent_eval_report_live.json`。
    边界：Planner 的 LLM 精排路径需 API，离线走规则路径。
 
 2. **Critic 如何避免误杀正常答案？**
@@ -40,7 +40,7 @@
 ## C. 工程质量（10%）
 
 11. **怎么保证可复现？**
-    Docker compose 一键起 + requirements 固定版本 + .env.example + 110 条 pytest + 离线评测（检索/校验/Agent）+ CI（ruff+pytest+离线评测+build）。
+    Docker compose 一键起 + requirements 固定版本 + .env.example + 113 条 pytest + 离线评测（检索/校验/Agent）+ CI（ruff+pytest+离线评测+build）。
 
 12. **541 页 PDF 会不会卡？**
     后台线程解析 + 分阶段进度；单栏 sort=True 不重排；已有 async parse。541 页长书已在本机实测：上传 → 解析 → 问答跑通；15 页论文解析秒级。
@@ -49,7 +49,7 @@
     向量库重建持锁做 embedding 的旧问题已记录；当前单机规模可接受，后续把 embedding 移出锁（诚实说明）。
 
 14. **测试覆盖哪些？**
-    解析/检索/diff/idea/rerank/planner/critic/feedback/graph 九块 110 条，另有 Agent 线上 12/12（平均 1.75 步，离线规则 12/12、1.17 步）、程序化校验基准（46 条）与 rerank 消融；线上 answer-level 对照与人评待补。
+    解析/检索/diff/idea/rerank/planner/critic/feedback/graph 九块 113 条，另有 Agent 线上 12/12（平均 1.75 步，离线规则 12/12、1.17 步）、程序化校验基准（46 条）与 rerank 消融；线上 answer-level 对照与人评待补。
 
 15. **代码规范？**
     ruff（backend/.ruff.toml）+ 前端待 ESLint；CI 门禁。
@@ -91,13 +91,13 @@
 ## F. 学术价值与广度（10%）
 
 26. **AI4S 价值在哪？**
-    把「读论文」变成「证据约束的确定性工具」，抗幻觉 + 溯源 + 版本/方向追踪直接服务科研工作流。证据链不只是功能演示：110 条测试、rerank 消融、46 条校验基准、Agent 线上 12/12（平均 1.75 步）与离线 12/12 均可复现（见 `EVALUATION.md`）；同时如实声明没有人工用户研究。
+    把「读论文」变成「证据约束的确定性工具」，抗幻觉 + 溯源 + 版本/方向追踪直接服务科研工作流。证据链不只是功能演示：113 条测试、rerank 消融、46 条校验基准、Agent 线上 12/12（平均 1.75 步）与离线 12/12 均可复现（见 `EVALUATION.md`）；同时如实声明没有人工用户研究。
 
 27. **可推广性？**
     模块化后端 + 统一 paper.json schema + Docker 部署；局限：单机向量库/单用户，跨学科/中文论文独立评测尚未做（现有检索评测为 v7 单篇 12 题）。
 
 28. **AI 协同与 Prompt 调优策略？（赛题 3.4）**
-    诚实说明：本作品在 AI 辅助编程下完成，核心架构（解析/编排/校验）由本人设计审查，AI 承担代码生成与初稿；Prompt 策略集中在 GUARD_PROMPT 的 8 条引用/数值/注入防护与学术诚信约束、planner 的 JSON 计划 schema、verify/critic 的集合与正则判定，并用 110 条测试 + 46 条校验基准反推约束是否落地。
+    诚实说明：本作品在 AI 辅助编程下完成，核心架构（解析/编排/校验）由本人设计审查，AI 承担代码生成与初稿；Prompt 策略集中在 GUARD_PROMPT 的 8 条引用/数值/注入防护与学术诚信约束、planner 的 JSON 计划 schema、verify/critic 的集合与正则判定，并用 113 条测试 + 46 条校验基准反推约束是否落地。
 
 29. **局限性？**
     见 `EVALUATION.md` §5–6：校验只覆盖引用/数值一致性，不做语义蕴含（带正确引用但结论越界仍会漏检）；混合回答中无引用的数值句会漏检；现有检索评测为单篇 12 题 sparse-only；Agent 线上只跑了单次 12 任务（12/12，但只衡量工具/顺序/Critic/答案非空，无重复采样与答案正确性人工判定）；回答级基线对照、跨领域/用户研究尚未完成。另：公式 LaTeX/三线表、附录未单独结构化、扫描件英文空格、cross-encoder、反馈排序接入（`feedback.py::score_for` 未被检索/rerank 调用）、arXiv 入库的批量队列与失败重试；单用户与无账号鉴权（仅 `/api/reviewer/*` 有令牌保护）、单机内存向量库；前端未接 vue-tsc/ESLint、联动滚动为按比例同步而非段落锚点、PDF 模式未渲染可选中文本层。541 页长书解析与 20/50/100 节点后端图计算已补可复跑实测（`docs/PERFORMANCE.md`），但**前端渲染帧率与并发压测仍缺**，均列为后续工作；现场核验路径见 `docs/VALIDATION.md`。

@@ -1230,11 +1230,19 @@ class SolveBody(BaseModel):
 @app.post("/future-work/solve")
 def future_solve(body: SolveBody):
     """P1-4「谁解决」：为一条 Future Work idea 到 arXiv 找候选论文。"""
-    q = " ".join(body.keywords or []) or (body.text or "")[:220]
+    q = arxiv_engine.idea_query(body.keywords or [], body.text or "", max_terms=4)
     if not q.strip():
         return {"ok": False, "msg": "缺少 idea 内容"}
     try:
         items = arxiv_engine.search(q, max_results=max(3, body.max_results))
+        if not items:
+            # AND 组合过严时用同组关键词的 OR 兜底，避免整串 idea 被当精确短语而零命中
+            q2 = arxiv_engine.idea_query(body.keywords or [], body.text or "",
+                                         max_terms=4, mode="or")
+            if q2 and q2 != q:
+                alt = arxiv_engine.search(q2, max_results=max(3, body.max_results)) or []
+                if alt:
+                    q, items = q2, alt
     except Exception as e:
         return {"ok": False, "msg": str(e)}
     cands = []

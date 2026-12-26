@@ -2,15 +2,15 @@
 
 > 在本机依次执行以下命令，全部通过即代表改造无回归。预期输出写在各条下。
 
-## 1. 后端测试（110 条）
+## 1. 后端测试（113 条）
 
 ```cmd
 cd backend
 .venv\Scripts\python.exe -m pytest tests -q
 ```
-预期：`110 passed`（原 83 条 + ReAct 3 + GitHub 校验 6 + arXiv 追踪 2 + 旧 idea 校验 4 + 引用含金量 2 + 自动入库/正文引用定位 4 + CSV→TikZ 6）。
+预期：`113 passed`（原 83 条 + ReAct 3 + GitHub 校验 6 + arXiv 追踪 2 + 旧 idea 校验 4 + 引用含金量 2 + 自动入库/正文引用定位 4 + CSV→TikZ 6 + arXiv 查询构造 3）。
 
-注：测试优先读取仓库 `pdf/` 下的官方测试集，缺失时才回退 `backend/papers`；因此 GitHub CI 中也能完整跑通 110 条。
+注：测试优先读取仓库 `pdf/` 下的官方测试集，缺失时才回退 `backend/papers`；因此 GitHub CI 中也能完整跑通 113 条。
 
 ## 1.1 Agent 任务评测（离线 + 线上）
 

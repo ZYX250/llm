@@ -67,7 +67,7 @@
 - 已完成：PDF.js 原版渲染（`pdfjs-dist@4.10.38`，canvas，翻页/缩放/自适应）与 KaTeX 公式渲染（CDN + `renderRich`）；本机 `npm run build` 通过（18 modules，含 pdf.worker 资产）。
 
 ## 测试基线
-- pytest：24 → **110 passed**（原 83 条 + ReAct 3 + GitHub 校验 6 + arXiv 追踪 2 + 旧 idea 校验 4 + 引用含金量 2 + 自动入库/正文引用定位 4 + CSV→TikZ 6）。
+- pytest：24 → **113 passed**（原 83 条 + ReAct 3 + GitHub 校验 6 + arXiv 追踪 2 + 旧 idea 校验 4 + 引用含金量 2 + 自动入库/正文引用定位 4 + CSV→TikZ 6 + arXiv 查询构造 3）。
 - 离线可复现（不依赖 LLM/API），命令：`cd backend && .venv\Scripts\python.exe -m pytest tests -q`。
 - 评测证据：`eval/eval_report.json`（rerank 消融，MRR 0.7736→0.8819）、`eval/critic_eval_report.json`（46 条校验基准）、`eval/agent_eval_report.json`（离线规则 12/12，平均 1.17 步）、`eval/agent_eval_report_live.json`（线上 LLM 12/12，平均 1.75 步，Critic 9 pass/3 warn/0 fail）；协议与效度威胁见 `docs/EVALUATION.md`，相关工作见 `docs/RELATED_WORK.md`。
 

@@ -1,4 +1,5 @@
 """Future Work 旧 idea 程序化校验（mock 检索与 embedding）。"""
+import arxiv_engine
 import idea_validation
 
 IDEA = {
@@ -63,3 +64,37 @@ def test_validate_idea_search_failure():
     r = idea_validation.validate_idea(IDEA, source_year="2023", searcher=boom)
     assert r["status"] == "待人工确认"
     assert "network down" in r["reason"]
+
+
+def test_idea_query_boolean_and_stopwords():
+    q = arxiv_engine.idea_query(
+        ["plan", "extend", "transformer", "problems", "involving", "input", "output", "modalities"],
+        "We plan to extend the Transformer to problems involving other modalities",
+    )
+    assert q.startswith('all:"')
+    assert 'all:"transformer"' in q and 'all:"modalities"' in q
+    assert " AND " in q
+    assert 'all:"plan' not in q
+    assert 'all:"plan extend' not in q
+    q_or = arxiv_engine.idea_query(["plan", "transformer", "modalities"], mode="or")
+    assert " OR " in q_or
+
+
+def test_validate_idea_or_fallback_when_and_empty():
+    calls = []
+
+    def fake_search(q, max_results=5, sort_by="submittedDate"):
+        calls.append(q)
+        if " AND " in q:
+            return []
+        return [{
+            "title": "Multimodal Document Understanding", "abstract": "multimodal document understanding",
+            "url": "u", "published": "2025-01-01T00:00:00Z", "authors": ["A"],
+        }]
+
+    r = idea_validation.validate_idea(
+        IDEA, source_title="Old", source_year="2023", searcher=fake_search, embed_fn=None,
+    )
+    assert len(calls) == 2
+    assert " AND " in calls[0] and " OR " in calls[1]
+    assert r["candidates"] and r["candidates"][0]["title"] == "Multimodal Document Understanding"

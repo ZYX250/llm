@@ -37,7 +37,7 @@ llm_competition/
 │   ├── rerank.py          # 两阶段检索重排（离线关键词兜底，预留 cross-encoder）
 │   ├── requirements.txt
 │   ├── verify.py          # 抗幻觉程序判定（引用白名单 + 逐句数值回查 + 拒答）
-│   ├── tests/             # pytest：110 条（解析 / 检索 / 版本 / Agent / Critic / 端点 / 评审只读等）
+│   ├── tests/             # pytest：113 条（解析 / 检索 / 版本 / Agent / Critic / 端点 / 评审只读等）
 │   ├── eval/              # qa_set / critic_cases / agent_tasks 与离线评测脚本
 │   ├── .env               # 配置 DASHSCOPE_API_KEY（必需，从 .env.example 复制）
 │   └── papers/            # 论文落盘目录（parse.json + meta.json 持久化）
@@ -171,14 +171,14 @@ npm run dev
 - **抗幻觉 RAG**：混合检索（RRF 融合定序）+ 回答带 `[1][2]` 引用编号 + **程序判定层**（引用越界判 fail、数值无出处判 fail、误引判 warn）+ 置信度分级
 - **多模态解析**：扫描件自动 OCR、标题树、公式（数学字体启发式）、表格、参考文献，长文档异步解析；阅读页用 KaTeX 渲染公式、HTML 表格原样展示
 - **阅读交互**：正文 `[n]` 点击弹出参考文献并在侧栏定位；参考文献列表点击回跳正文引用页并高亮；中英双栏比例联动滚动；连续滚动 + PDF 按需懒加载
-- **工程可复现**：模块化解耦（后端 17 个模块 / 前端 10 个组件 + TS 共享模块）、requirements.txt、磁盘持久化、结果缓存、本地 ECharts、**110 条 pytest**
+- **工程可复现**：模块化解耦（后端 17 个模块 / 前端 10 个组件 + TS 共享模块）、requirements.txt、磁盘持久化、结果缓存、本地 ECharts、**113 条 pytest**
 ## 运行测试与打包
 
 ```cmd
 cd backend
 .venv\Scripts\python.exe -m pytest tests -q
 ```
-预期 `110 passed`，覆盖解析质量、语义去重、RRF 检索、版本 diff、Future Work、rerank、Planner/Critic、Agent 状态机与 token 流式、**ReAct Function Calling 多轮循环**、评审只读端点、引用图谱、**引用含金量过滤**、**自动入库/正文引用定位**、**GitHub 校验**、**arXiv 追踪**、**旧 idea 校验**与抗幻觉引用校验。
+预期 `113 passed`，覆盖解析质量、语义去重、RRF 检索、版本 diff、Future Work、rerank、Planner/Critic、Agent 状态机与 token 流式、**ReAct Function Calling 多轮循环**、评审只读端点、引用图谱、**引用含金量过滤**、**自动入库/正文引用定位**、**GitHub 校验**、**arXiv 追踪**、**旧 idea 校验**与抗幻觉引用校验。
 
 测试优先读取仓库 `pdf/` 下的官方测试集，CI 无需本地 `backend/papers` 也能跑通。
 

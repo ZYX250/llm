@@ -94,7 +94,7 @@
               <em v-if="c.published"> · {{ String(c.published).slice(0, 10) }}</em>
               <span v-if="c.reproducible" class="idea-repro">含开源代码</span>
             </div>
-            <div v-if="!ideaSolve[i].items.length">未找到候选（可换个关键词或稍后重试）</div>
+            <div v-if="!ideaSolve[i].items.length">arXiv 暂未返回候选论文（可稍后重试）</div>
           </template>
         </div>
       </div>

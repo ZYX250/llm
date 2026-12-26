@@ -120,3 +120,26 @@ def test_roadmap_with_papers(monkeypatch):
     r = main.research_roadmap(RoadmapBody(scope=["p1"]))
     assert r["ok"] is True
     assert r["roadmap"] == "路线图"
+
+
+def test_future_solve_or_fallback(monkeypatch):
+    calls = []
+
+    def fake_search(q, max_results=10, sort_by="relevance"):
+        calls.append(q)
+        if " AND " in q:
+            return []
+        return [{
+            "title": "Multimodal Transformer", "url": "u", "published": "2025-01-01",
+            "authors": ["A"], "reproducible": True,
+        }]
+
+    monkeypatch.setattr(main.arxiv_engine, "search", fake_search)
+    r = main.future_solve(main.SolveBody(
+        text="We plan to extend the Transformer to problems involving input and output modalities other than text.",
+        keywords=["plan", "extend", "transformer", "problems", "involving", "input", "output", "modalities"],
+        max_results=3,
+    ))
+    assert r["ok"] is True
+    assert r["candidates"][0]["title"] == "Multimodal Transformer"
+    assert " AND " in calls[0] and " OR " in r["query"]

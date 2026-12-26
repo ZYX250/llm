@@ -18,7 +18,7 @@
 
 系统为 Python/FastAPI 后端（20 个顶层模块、47 个路由）+ Vue 3/Vite/TypeScript 前端（10 个组件），以 DashScope qwen-plus 与 text-embedding-v3 为模型底座，通过 OpenAI 兼容 Function Calling 实现 ReAct 多轮工具调用，无 Key/异常时降级为 Planner→Executor→Writer→Critic 状态机。核心机制：PyMuPDF + RapidOCR 解析与标题树/表格/图注/参考文献/分块；TF-IDF + Dense 混合检索、RRF 定序与轻量重排；引用白名单、逐句数值回查、硬拒答与 Critic 修订；引用含金量过滤、PageRank/中介中心性、Future Work 原子抽取与旧 idea 时间线校验；论文框架、拓扑脚本与 CSV 可视化 Copilot。
 
-证据：110 个 pytest 用例、三套离线评测与可复跑基准；541 页官方长书解析 55.45 s、峰值工作集 253.5 MB、2174 chunks；20/50/100 节点合成图后端计算 7.51/40.61/152.89 ms。Agent 的 12/12 属**固定 Planner 路径历史结果**，默认 ReAct 尚未重跑 `--live`；合成图数据不代表真实 20 篇论文前端性能。已知局限见第七章。
+证据：113 个 pytest 用例、三套离线评测与可复跑基准；541 页官方长书解析 55.45 s、峰值工作集 253.5 MB、2174 chunks；20/50/100 节点合成图后端计算 7.51/40.61/152.89 ms。Agent 的 12/12 属**固定 Planner 路径历史结果**，默认 ReAct 尚未重跑 `--live`；合成图数据不代表真实 20 篇论文前端性能。已知局限见第七章。
 
 **关键词**：科研助手 Agent；抗幻觉 RAG；Function Calling；引用图谱；Future Work 校验；AI4S
 
@@ -118,7 +118,7 @@
 - **可复现与密钥隔离（NFR-02/06）**：固定 requirements、Docker/compose、离线评测、CI、证据入库；`.env` 被 `.gitignore` 排除且不随包提交，仅 `.env.example`；`pack.ps1` 做泄漏检查。
 - **流式与降级（NFR-03/05）**：SSE（nginx 关代理缓冲）；QA/固定 Writer 为真 token 流；Agent 推送 state/step/token/replace/final；Dense 失败降级稀疏，无 Key 退回固定状态机，外部 API 失败不拖垮主链路。
 - **长文档与内存（NFR-04）**：异步解析+进度+分块（900/150）；向量按篇 `.npy`；embedding 三级缓存；541 页 55.45 s、峰值 253.5 MB。
-- **工程质量（NFR-07）**：ruff、110 个 pytest、CI；前端未接 `vue-tsc`/ESLint（已知缺口）。
+- **工程质量（NFR-07）**：ruff、113 个 pytest、CI；前端未接 `vue-tsc`/ESLint（已知缺口）。
 
 ## 2.3 官方测试用例需求映射
 
@@ -600,12 +600,12 @@ flowchart LR
 - 图构建：`graph_engine.build_graph` ① 引用边：参考文献文本命中目标标题词 ≥80% 且至少 3 词；② 版本边：同 arXiv ID 或标题相似度 ≥0.85；③ 引用含金量：对数字型 `[n]` 统计正文实际出现次数，结合实质语境线索词，正文 0 次提及的参考文献判为 `perfunctory` 并剔除出边；④ 指标：PageRank（优先 networkx，缺 scipy 时 numpy 幂迭代回退）、中介中心性、入/出度；基石取 PageRank 前 1/3，衍生按出度高、入度低排序；节点带 year/venue/authors/arxiv_id，边带 evidence 与 quality。
 - 前端：`GraphView.vue` 用 ECharts 力导向图，节点大小按 PageRank 缩放、颜色区分基石/衍生，实线为引用、虚线为版本，悬停显示年份/会议/PageRank/中介中心性，可拖拽缩放；侧栏展示基石影响力条、衍生论文、被过滤的应付式引用与图例。
 - 综述与未来方向：`POST /graph/summary` 用论文标题+摘要生成 300 字内综述；未来方向优先用抽取的 Future Work 句子作为输入，并在提示词中明确“排除已被解决的旧 idea”。
-- Future Work 与旧 idea 校验：`future_work.extract_future_work`（定位 Conclusion/Discussion/Limitations，按线索词过滤，按并列动词拆分原子 idea，给出类别/关键词/置信度）；`POST /graph/idea-validation` 对每条 idea 检索 arXiv（按提交时间倒序）、过滤早于来源年份/同标题候选、计算 embedding 余弦（默认阈值 0.72）或词集合相似度（默认 0.46），输出 `可能已被解决/仍开放`、最大相似度与候选论文；`/future-work/solve` 提供候选检索；`/graph/future-scan` 聚合跨库 idea。
+- Future Work 与旧 idea 校验：`future_work.extract_future_work`（定位 Conclusion/Discussion/Limitations，按线索词过滤，按并列动词拆分原子 idea，给出类别/关键词/置信度）；`POST /graph/idea-validation` 对每条 idea 检索 arXiv（按提交时间倒序）、过滤早于来源年份/同标题候选、计算 embedding 余弦（默认阈值 0.72）或词集合相似度（默认 0.46），输出 `可能已被解决/仍开放`、最大相似度与候选论文；`/future-work/solve` 提供候选检索；`/graph/future-scan` 聚合跨库 idea。检索查询由 `arxiv_engine.idea_query` 清洗关键词后生成（优先 keywords，过滤 plan/extend/problems/involving 等泛词，核心词 AND 组合；0 结果时自动用 OR 兜底），不再把整串 idea 当作精确短语。
 - 评审可见：`GET /reviewer/graph` 输出每条边的 type 与 evidence。
 
 **接口/交互**：`/graph`、`/graph/summary`、`/graph/future-scan`、`/graph/idea-validation`、`/papers/{pid}/diff/{other}`、`/papers/{pid}/future-work`、`/future-work/solve`。前端「✨ 创新闭环」（`InsightView.vue`）把这些能力合成一条可操作证据链：① **版本演进**：自动挑选库内同标题的一对论文（如 v1/v7；无同题对时退化为前两篇），并行请求 `/graph`、`/graph/future-scan` 与 `/papers/a/diff/b`，展示正文相似度、段落 +/−/~、参考文献增删与摘要修改片段；② **Future Work 面板**：展示 `/graph/future-scan` 聚合的原子 idea 总数、类别分布与前 4 条，完整面板最多列 40 条（来源论文、类别），每条提供「谁解决」按钮调用 `/future-work/solve` 查 arXiv 候选并标出是否含开源代码；③ **图谱定位**：展示节点/边、基石论文（PageRank）与衍生论文；④ 右上 **校验旧 idea** 调用 `/graph/idea-validation`（scope=全库、`max_ideas=8`、`max_results=4`），展示校验/可能已被解决/仍开放统计、每条状态/相似度/方法/理由及候选论文链接与日期；⑤ **导出报告**：把当前版本 diff、校验结果（默认只保留仍开放项）与图谱基石论文拼成 Markdown 下载（`科研助手_创新闭环报告.md`）；⑥ **刷新** 重跑三路请求（单请求 15 s 超时，`Promise.allSettled` 保证部分失败仍可展示）。
 
-**可验证证据与边界**：`baseline/probe_diff.json`、`baseline/future_work.json`；`tests/test_graph.py`（7）、`test_graph_evidence.py`（3）、`test_graph_quality.py`（2）、`test_idea_validation.py`（4）、`test_future_work.py`；`bench_perf_report.json` 的合成图后端计算（20/50/100 节点）；前端证据为 `InsightView.vue`。边界：引用边基于标题词命中，作者-年份/省略标题的条目会漏连；基线证据为 v1/v7 及抽取结果，真实 20 篇论文的图谱与前端帧率未实测；Future Work 判定是阈值法，不是“证明已被解决”；「校验旧 idea」依赖 arXiv 网络与相似度阈值，结果表述为“可能已被解决”；该页版本对比需要库中存在同标题版本对，否则退化为前两篇。
+**可验证证据与边界**：`baseline/probe_diff.json`、`baseline/future_work.json`；`tests/test_graph.py`（7）、`test_graph_evidence.py`（3）、`test_graph_quality.py`（2）、`test_idea_validation.py`（6）、`test_future_work.py`；`bench_perf_report.json` 的合成图后端计算（20/50/100 节点）；前端证据为 `InsightView.vue`。边界：引用边基于标题词命中，作者-年份/省略标题的条目会漏连；基线证据为 v1/v7 及抽取结果，真实 20 篇论文的图谱与前端帧率未实测；Future Work 判定是阈值法，不是“证明已被解决”；「校验旧 idea」依赖 arXiv 网络与相似度阈值，结果表述为“可能已被解决”；该页版本对比需要库中存在同标题版本对，否则退化为前两篇；`/future-work/solve` 与 idea 校验采用关键词 AND→OR 兜底查询，召回仍是关键词级，候选需人工复核。
 
 ## 5.6 模块六　学术写作辅助与数据可视化
 
@@ -666,7 +666,7 @@ flowchart LR
 
 **AI 辅助编程的贡献（如实说明）**：本作品在开发过程中使用了 AI 辅助编程工具（Vibe Coding）：用于代码脚手架与初稿、部分模块/测试/文档的草稿、提示词迭代与文案整理。**AI 没有替代作者的架构决策与结果核验**。
 
-**作者的核心决策与审查**：系统分层与模块边界、Agent 双路径与降级策略、RRF 排序键与混合分分离、程序化抗幻觉的判定口径（哪些 fail、哪些 warn、哪些豁免）、数据模型与持久化方案、证据口径（不把 Planner 历史结果写成 ReAct 实测、不把合成图数据写成前端渲染性能）均由作者设计；作者对关键链路（`agent.py`、`verify.py`、`vectorstore.py`、`graph_engine.py`、`parser`）做了阅读、修改与集成，并用 110 个测试、46 条基准、四份评测报告与 `baseline/` 证据逐项核对。
+**作者的核心决策与审查**：系统分层与模块边界、Agent 双路径与降级策略、RRF 排序键与混合分分离、程序化抗幻觉的判定口径（哪些 fail、哪些 warn、哪些豁免）、数据模型与持久化方案、证据口径（不把 Planner 历史结果写成 ReAct 实测、不把合成图数据写成前端渲染性能）均由作者设计；作者对关键链路（`agent.py`、`verify.py`、`vectorstore.py`、`graph_engine.py`、`parser`）做了阅读、修改与集成，并用 113 个测试、46 条基准、四份评测报告与 `baseline/` 证据逐项核对。
 
 **系统内 Prompt 的调优策略**：① 角色拆分与职责边界——QA 用 `GUARD_PROMPT`、Agent 用 `REACT_SYSTEM`、规划用 JSON 输出、拓扑脚本用“只输出脚本”系统提示；② 格式化约束——`[n]` 只能纯数字、JSON 仅输出对象、翻译输出纯文本、Caption 60–120 字中英各一句；③ 温度按任务设定（规划 0、QA/ReAct 0.2、翻译 0.2、综述/未来 0.4、框架 0.5）；④ 失败兜底——JSON 解析失败回退规则规划，ReAct 异常回退固定状态机，无 Key 明确报错而不是“假装能答”；⑤ 后验约束——提示词之外用 `verify`/`critic` 做程序化校验与硬拒答；⑥ 对提示注入的提示词级防护（`GUARD_PROMPT` 第 7 条）；⑦ 已知缺口——无输入侧 Guardrails、无生成后的逐条文献核验、无语义蕴含校验，均已在 4.3 与 7.4 说明。
 
@@ -675,7 +675,7 @@ flowchart LR
 **本章事实核验点**
 
 - 代码文件：`backend/main.py`（各模块端点）、`backend/pdf_parser.py`、`pdf_layout.py`、`vectorstore.py`、`rerank.py`、`verify.py`、`critic.py`、`graph_engine.py`、`diff_engine.py`、`future_work.py`、`idea_validation.py`、`arxiv_engine.py`、`github_engine.py`、`tracker.py`、`viz_engine.py`、`llm.py`、`agent.py`、`tool_schemas.py`；前端 `frontend/src/components/*.vue`、`api.ts`、`markdown.ts`。
-- 证据文件：`baseline/*.json`、`backend/eval/*_report.json`、`docs/{EVALUATION,EVIDENCE_INDEX,PERFORMANCE,VALIDATION}.md`、`tests/` 110 例。
+- 证据文件：`baseline/*.json`、`backend/eval/*_report.json`、`docs/{EVALUATION,EVIDENCE_INDEX,PERFORMANCE,VALIDATION}.md`、`tests/` 113 例。
 - 边界核对：`feedback.py` 未接入排序；`ReadView.vue` 无悬停翻译与整篇导出；`PdfReader.vue` 未启用 textLayer；`viz_engine.make_radar3d` 为三维柱状图；`agent_eval_report_live.json` 的 12/12 来自固定 Planner 路径。
 
 ---
@@ -686,7 +686,7 @@ flowchart LR
 
 ## 6.1 测试体系
 
-`backend/tests/` 共 22 个文件、110 个测试函数；作者本机 `pytest tests -q` 全部通过（约 42 s）。覆盖解析、去重、版本 diff、Future Work、检索 RRF、重排、Planner、Critic、Agent、ReAct、Verify、端点、评审、图谱、GitHub、Tracker、旧 idea 校验、入库、反馈、TikZ 等。依赖官方 PDF 的用例优先读仓库 `pdf/`，缺失时 skip。ruff 配置在 `backend/.ruff.toml`，开发依赖在 `requirements-dev.txt`。
+`backend/tests/` 共 22 个文件、113 个测试函数；作者本机 `pytest tests -q` 全部通过（约 42 s）。覆盖解析、去重、版本 diff、Future Work、检索 RRF、重排、Planner、Critic、Agent、ReAct、Verify、端点、评审、图谱、GitHub、Tracker、旧 idea 校验、入库、反馈、TikZ 等。依赖官方 PDF 的用例优先读仓库 `pdf/`，缺失时 skip。ruff 配置在 `backend/.ruff.toml`，开发依赖在 `requirements-dev.txt`。
 
 CI（`.github/workflows/ci.yml`）后端执行 `ruff check .`、`pytest tests -q`、三套离线评测；前端执行 `npm install && npm run build`。前端另有 Playwright 冒烟脚本，但未接入 CI；构建未接 `vue-tsc` 与 ESLint（已知缺口）。
 
@@ -696,7 +696,7 @@ CI（`.github/workflows/ci.yml`）后端执行 `ruff check .`、`pytest tests -q
 
 | 评测 | 数据规模 | 口径 | 结果 | 局限 |
 |---|---|---|---|---|
-| pytest | 22 文件/110 函数 | 离线为主，不依赖 Key（按需 skip） | 全部通过（本机约 42 s） | 前端无单元测试；E2E 未进 CI |
+| pytest | 22 文件/113 函数 | 离线为主，不依赖 Key（按需 skip） | 全部通过（本机约 42 s） | 前端无单元测试；E2E 未进 CI |
 | 检索（`eval/run_eval.py`） | 12 题，单篇 v7 | 页面级去重；稀疏；对比重排前后 | recall@5/10=1.0；MRR 0.7736→0.8819；nDCG@5 0.7873→0.8275 | dense 不可用；小样本；不外推 |
 | 程序化校验（`critic_eval.py`） | 46 条人工样例+2 探针 | verify/Critic 与标签比对 | 状态一致率 1.0；2 探针均 pass（预期 fail/warn） | 样例按策略构造，有构造效度风险 |
 | Agent（`agent_eval.py`） | 12 项（2 项多步） | 工具子序列+参数+Critic 非 fail+答案非空 | 离线规则 12/12（1.17 步）；live 固定 Planner 12/12（1.75 步，9 pass/3 warn/0 fail） | **默认 ReAct 未重跑 live**；不判语义；单次 |
@@ -761,7 +761,7 @@ CI（`.github/workflows/ci.yml`）后端执行 `ruff check .`、`pytest tests -q
 
 默认 ReAct live 未重跑；无回答级三组对照与人评；检索 12 题/校验 46 条/Agent 12 项均为小样本、单次；前端无单元测试、E2E 未进 CI、无帧率与并发压测；缺中文/跨领域论文评测、真实 20 篇图谱、cross-encoder/Dense 消融、整篇翻译验收、框架 References 后验核验；长书 OCR 页差异（4 vs 0）未定位。
 
-**本章事实核验点**：`.github/workflows/ci.yml`、`requirements*.txt`、`.ruff.toml`、`docker-compose.yml`、Dockerfile、`nginx.conf`、`.env.example`、`deploy_server.sh`、`pack.ps1`；`backend/eval/*_report.json`、`baseline/ocr_check.json`、`docs/{EVALUATION,PERFORMANCE,VALIDATION,EVIDENCE_INDEX}.md`；数字：22 文件/110 函数、12 题、46+2、12 项、55.45 s/253.5 MB/2174 chunks、7.51/40.61/152.89 ms。
+**本章事实核验点**：`.github/workflows/ci.yml`、`requirements*.txt`、`.ruff.toml`、`docker-compose.yml`、Dockerfile、`nginx.conf`、`.env.example`、`deploy_server.sh`、`pack.ps1`；`backend/eval/*_report.json`、`baseline/ocr_check.json`、`docs/{EVALUATION,PERFORMANCE,VALIDATION,EVIDENCE_INDEX}.md`；数字：22 文件/113 函数、12 题、46+2、12 项、55.45 s/253.5 MB/2174 chunks、7.51/40.61/152.89 ms。
 
 ---
 
@@ -771,7 +771,7 @@ CI（`.github/workflows/ci.yml`）后端执行 `ruff check .`、`pytest tests -q
 
 ## 7.1 工作总结
 
-本作品实现六大模块闭环：PDF 解析与去重/版本；混合检索 RAG 与程序化抗幻觉（引用白名单、数值回查、拒答、Critic 修订）；阅读与划词/页级翻译；arXiv 检索/入库/追踪与 GitHub 校验；引用图谱、含金量过滤、PageRank/中介中心性、Future Work 与旧 idea 校验；框架、拓扑脚本、CSV 图表/Caption/TikZ 与中译英。Agent 为 ReAct 与多角色状态机双路径、SSE 可观测；工程侧 20 模块、47 路由、10 组件、110 测试、三套离线评测、性能基准、Docker/CI 与公开仓库。作品坚持证据约束（页级出处、复核不过拒答），边界如实披露。
+本作品实现六大模块闭环：PDF 解析与去重/版本；混合检索 RAG 与程序化抗幻觉（引用白名单、数值回查、拒答、Critic 修订）；阅读与划词/页级翻译；arXiv 检索/入库/追踪与 GitHub 校验；引用图谱、含金量过滤、PageRank/中介中心性、Future Work 与旧 idea 校验；框架、拓扑脚本、CSV 图表/Caption/TikZ 与中译英。Agent 为 ReAct 与多角色状态机双路径、SSE 可观测；工程侧 20 模块、47 路由、10 组件、113 测试、三套离线评测、性能基准、Docker/CI 与公开仓库。作品坚持证据约束（页级出处、复核不过拒答），边界如实披露。
 
 ## 7.2 学术与工程价值（AI4S）
 

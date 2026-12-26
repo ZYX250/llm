@@ -107,7 +107,7 @@
 
 ### 4.4 测试与工程证据
 
-- `pytest tests -q`：**110 passed**（分组见 `VERIFY.md`）。
+- `pytest tests -q`：**113 passed**（分组见 `VERIFY.md`）。
 - 前端 build 与 GitHub Actions 通过；测试优先读取仓库 `pdf/`，CI 无需本地 `backend/papers`。
 - OCR / 解析证据：`baseline/ocr_check.json`（v1/v7 不走 OCR；v1_img 15/15 页走 OCR；541 页书仅 4 页走 OCR，说明触发器按页面而非整篇判定）。
 - v1↔v7 版本 diff 实测：摘要 BLEU 41.0→41.8、参考文献 36→40（新增 6、删除 2）；这是解析与对齐链路的案例级证据。
@@ -145,7 +145,7 @@
 
 ```cmd
 cd backend
-.venv\Scripts\python.exe -m pytest tests -q          :: 110 passed
+.venv\Scripts\python.exe -m pytest tests -q          :: 113 passed
 .venv\Scripts\python.exe eval\run_eval.py            :: 检索 + rerank 消融
 .venv\Scripts\python.exe eval\critic_eval.py         :: 校验基准
 .venv\Scripts\python.exe eval\agent_eval.py          :: Agent 离线规划

@@ -32,6 +32,62 @@ def _normalize_query(q):
     return 'all:"%s"' % q
 
 
+# Future Work 关键词里的泛动词/虚词不参与检索，避免把整段 idea 当作精确短语。
+IDEA_STOPWORDS = {
+    "the", "and", "for", "with", "that", "this", "our", "are", "was", "were",
+    "has", "have", "had", "not", "but", "from", "into", "over", "such", "will",
+    "involving", "involved", "include", "includes", "including",
+    "can", "may", "also", "more", "paper", "work", "future", "investigate",
+    "explore", "study", "extend", "apply", "improve", "propose", "could",
+    "should", "would", "using", "used", "based", "plan", "plans", "intend",
+    "intends", "make", "making", "problem", "problems", "approach", "approaches",
+    "method", "methods", "result", "results", "however", "therefore", "toward",
+    "towards", "via", "within", "without", "between", "through", "under",
+    "further", "potential", "possible", "direction", "directions", "open",
+    "question", "questions", "available", "soon", "provide", "provides",
+    "aim", "aims", "address", "addresses", "handle", "handling", "efficiently",
+    "efficient", "large", "small", "input", "output", "inputs", "outputs",
+    "different", "various", "several", "particularly", "especially", "well",
+    "new", "novel", "state", "art", "might", "many", "much", "use", "uses",
+    "need", "needs", "time", "real", "world", "general", "often", "enable",
+    "enables", "allow", "allows", "help", "helps",
+}
+
+
+def _idea_terms(value, max_terms):
+    """从关键词列表或自由文本中提取检索词（小写、去停用词、去重）。"""
+    if isinstance(value, (list, tuple)):
+        text = " ".join(str(x) for x in value)
+    else:
+        text = str(value or "")
+    words = re.findall(r"[a-z][a-z0-9\-]{2,}", text.lower())
+    out = []
+    for w in words:
+        if w in IDEA_STOPWORDS or len(w) < 3:
+            continue
+        if w not in out:
+            out.append(w)
+        if len(out) >= max_terms:
+            break
+    return out
+
+
+def idea_query(keywords=None, text="", max_terms=4, mode="and"):
+    """把 Future Work 关键词转成 arXiv 布尔查询。
+
+    - 优先用 keywords（future_work 按词频提取），为空/全被过滤时退回 text；
+    - 多个词用 AND 组合，mode="or" 时用 OR（用于 0 结果兜底）；
+    - 返回带 all: 字段前缀的查询串，_normalize_query 不再把它包成整句精确短语。
+    """
+    terms = _idea_terms(keywords or [], max_terms)
+    if not terms:
+        terms = _idea_terms(text, max_terms)
+    if not terms:
+        return str(text or "").strip()[:220]
+    joiner = " OR " if str(mode).lower() == "or" else " AND "
+    return joiner.join('all:"%s"' % t for t in terms)
+
+
 _CACHE = {}
 _CACHE_TTL = 600  # 10 分钟内同一查询直接复用，避免重复等待
 

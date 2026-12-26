@@ -43,7 +43,7 @@
 | 指标 | 数值 |
 |---|---|
 | 后端模块 | 16 个（main + parser / layout / vectorstore / rerank / planner / critic / agent / verify / diff / future_work / graph / feedback / arxiv / viz / llm） |
-| 测试 | 110 条 pytest，全部离线可复现 |
+| 测试 | 113 条 pytest，全部离线可复现 |
 | 端点 | 38 个 |
 | 评测 | 检索消融 + 46 条校验基准 + Agent 线上 12/12（平均 1.75 步） |
 | 部署 | Docker compose 一键 + CI（ruff + pytest + 离线评测 + build） |
@@ -138,7 +138,7 @@ arXiv 检索 + GitHub 可复现标记 + 点赞/踩（feedback.jsonl 持久化）
 
 ### 6.1 测试
 
-110 条 pytest（原 83 条 + ReAct / GitHub 校验 / arXiv 追踪 / 旧 idea 校验 / 引用含金量 / 自动入库与正文引用定位 21 条 + CSV→TikZ 6 条）。检索评测 recall@5=1.0、MRR=0.8819、nDCG@5=0.8275；校验基准 46 条；Agent 固定规划路径历史线上 12/12（平均 1.75 步）与离线 12/12（1.17 步），当前默认 ReAct 路径需联网重跑 `--live`；协议与局限见 `docs/EVALUATION.md`，相关工作见 `docs/RELATED_WORK.md`。
+113 条 pytest（原 83 条 + ReAct / GitHub 校验 / arXiv 追踪 / 旧 idea 校验 / 引用含金量 / 自动入库与正文引用定位 21 条 + CSV→TikZ 6 条 + arXiv 查询构造 3 条）。检索评测 recall@5=1.0、MRR=0.8819、nDCG@5=0.8275；校验基准 46 条；Agent 固定规划路径历史线上 12/12（平均 1.75 步）与离线 12/12（1.17 步），当前默认 ReAct 路径需联网重跑 `--live`；协议与局限见 `docs/EVALUATION.md`，相关工作见 `docs/RELATED_WORK.md`。
 
 ### 6.2 部署
 
@@ -162,7 +162,7 @@ Docker compose（backend + frontend/nginx，SSE 关缓冲，数据卷持久化�
 
 ### 7.2 应用创新点
 
-证据约束闭环、演示即验证（v1/v7 diff / Future Work / 编造数值拒答）、可复现评测（110 测试 + recall/nDCG + 46 条校验基准 + Agent 线上 12/12/平均 1.75 步）、双通道交付（本地 + Docker + CI）。
+证据约束闭环、演示即验证（v1/v7 diff / Future Work / 编造数值拒答）、可复现评测（113 测试 + recall/nDCG + 46 条校验基准 + Agent 线上 12/12/平均 1.75 步）、双通道交付（本地 + Docker + CI）。
 
 ---
 

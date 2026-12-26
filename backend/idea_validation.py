@@ -70,10 +70,8 @@ def _default_search(query, max_results=5, sort_by="submittedDate"):
 
 
 def _query_of(idea):
-    kws = idea.get("keywords") or []
-    if kws:
-        return " ".join(kws[:6])
-    return (idea.get("text") or "")[:180]
+    """把 idea 关键词转成 arXiv 布尔查询，避免整串关键词被当成精确短语。"""
+    return arxiv_engine.idea_query(idea.get("keywords") or [], idea.get("text") or "", max_terms=4)
 
 
 def validate_idea(idea, source_title="", source_year="", searcher=None,
@@ -86,7 +84,14 @@ def validate_idea(idea, source_title="", source_year="", searcher=None,
                 "candidates": [], "method": "none"}
     search = searcher or _default_search
     try:
-        items = search(_query_of(idea), max_results=max_results, sort_by="submittedDate") or []
+        q = _query_of(idea)
+        items = search(q, max_results=max_results, sort_by="submittedDate") or []
+        if not items:
+            # AND 组合太严格时退回 OR，避免整串关键词零命中被误读为“仍开放”
+            q2 = arxiv_engine.idea_query(idea.get("keywords") or [], idea.get("text") or "",
+                                         max_terms=4, mode="or")
+            if q2 and q2 != q:
+                items = search(q2, max_results=max_results, sort_by="submittedDate") or []
     except Exception as e:
         return {"status": "待人工确认", "reason": f"检索失败：{e}", "max_similarity": 0.0,
                 "candidates": [], "method": "none"}

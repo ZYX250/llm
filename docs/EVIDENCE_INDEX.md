@@ -25,14 +25,14 @@
 
 ## 三、Git 提交历史
 
-- 完整 `.git` 与 **54 次提交**在 GitHub 仓库；包内 `docs/COMMIT_HISTORY.txt` 是 `git log --oneline` 的导出快照，便于离线复核。
+- 完整 `.git` 提交历史在 GitHub 仓库；包内 `docs/COMMIT_HISTORY.txt` 是 `git log --oneline` 的导出快照（以仓库为准）。
 - 关键提交：`b473de6` 索引读写加锁与快照（并发解析）、`6be446e` 测试优先使用仓库官方测试集并跑通 CI、`65d9ee7` 多角色状态机与线上 Agent 评测、`c1e6012` pack 规则的早期决定（当时排除 `pdf/` 与 `baseline/`；本次提交已把 `baseline/` 证据重新纳入包内，见第二节）。
 
 ## 四、测试与评测报告（均在包内）
 
 | 证据 | 路径 |
 |---|---|
-| 110 条 pytest（22 个测试文件） | `backend/tests/`；运行 `cd backend && python -m pytest tests -q` |
+| 113 条 pytest（22 个测试文件） | `backend/tests/`；运行 `cd backend && python -m pytest tests -q` |
 | 检索 / 校验 / Agent 三套评测与报告 | `backend/eval/`（3 个脚本、4 份 JSON 报告、3 个数据集） |
 | CI 全链路 | `.github/workflows/ci.yml`（ruff → pytest → 离线评测 → 前端 build） |
 | 评测协议、局限与效度威胁 | `docs/EVALUATION.md`（§2 数据、§5 局限、§6 效度威胁）、`VERIFY.md` |
