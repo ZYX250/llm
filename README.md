@@ -20,7 +20,7 @@ llm_competition/
 ├── deploy_demo.ps1      # 本地 Windows 一键演示（含 ngrok 隧道，适合现场答辩）
 ├── README.md
 ├── docs/                # TECHNICAL / EVALUATION / RELATED_WORK / DEFENSE / INNOVATION / VIDEO_SCRIPT / USER_STUDY_PROTOCOL
-├── doc/                 # 技术文档 v4（PDF 30 页）：Technical_Document.pdf（主文档）+ Technical_Document_v4.docx/.md；v3 归档为 Technical_Document_v3.pdf/.docx
+├── doc/                 # 技术文档 v4（PDF 30 页）：Technical_Document.pdf（主文档）+ Technical_Document_v4.docx/.md；v3 归档为 Technical_Document_v3.pdf/.docx（代码包只带最新 PDF）
 ├── backend/
 │   ├── main.py            # FastAPI 应用与全部路由（含持久化/异步解析/Agent多步）
 │   ├── llm.py             # 大模型封装（含磁盘结果缓存）
@@ -206,7 +206,7 @@ cd backend
 - `docs/USER_STUDY_PROTOCOL.md`：5–10 人用户研究方案（任务、SUS/NASA-TLX、知情同意、记录表）；当前为待执行方案，不虚构结果。
 - 复现命令：`python eval/run_eval.py`、`python eval/rerank_eval.py`、`python eval/critic_eval.py`、`python eval/agent_eval.py`（live 加 `--live`）、`python eval/answer_eval.py`。
 
-打提交包（自动排除 `.env`、`.venv`、`node_modules`、`.cache`、`chroma_db`、`papers`、`dist`、`pdf`、`*_old*`、`ngrok.exe`；`baseline/` 证据会随包提交；打包后会回读 ZIP 做泄漏检查，命中敏感文件即报错并删除产物）：
+打提交包（自动排除 `.env`、`.venv`、`node_modules`、`.cache`、`chroma_db`、`papers`、`dist`、`pdf`、`*_old*`、`ngrok.exe`；`baseline/` 证据会随包提交；`doc/` 只带最新 `Technical_Document.pdf`，v3 归档与 v4 Word/MD 源文件留在仓库；打包后会回读 ZIP 做泄漏检查，命中敏感文件即报错并删除产物）：
 ```powershell
 powershell -ExecutionPolicy Bypass -File .\pack.ps1
 ```

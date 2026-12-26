@@ -37,6 +37,10 @@ $excludeFilePatterns = @(".env", "*.old", "*.pyc", "*.log", "ngrok.exe", "*.zip"
 $ROOT_DOC_EXTS = @(".docx", ".doc", ".pdf")
 $ROOT_DOC_ALLOW = @("Technical_Document.pdf")
 
+# doc/ 只随包携带最新版 Technical_Document.pdf；v3 归档、v4 Word/Markdown 源文件只在仓库保留。
+# 官网 2.3 只要求最新 PDF；把多个版本/源文件塞进代码包会让评委分不清哪个是准的。
+$DOC_ALLOW = "doc\Technical_Document.pdf"
+
 # 额外的单个文件（任何情况下都不进包，包括 -IncludeNotes）
 # DEMO_VIDEO_SCRIPT.md 是内部拍摄脚本，含「应急预案/预置答案/静态截图」等录制期话术，
 # 一旦随包交给评委，会被误读为「演示非实时运行」，属于交付风险，必须排除。
@@ -77,6 +81,10 @@ try {
         if (-not $isExcludedFile -and $segs.Count -eq 1 -and ($ROOT_DOC_EXTS -contains $f.Extension.ToLower()) -and ($ROOT_DOC_ALLOW -notcontains $f.Name)) {
             $isExcludedFile = $true
         }
+        # doc/ 只保留最新 PDF；旧版本与源文件仅在仓库留存
+        if (-not $isExcludedFile -and $segs.Count -ge 2 -and $segs[0] -eq "doc" -and $rel -ne $DOC_ALLOW) {
+            $isExcludedFile = $true
+        }
 
         if ($inExcludedDir -or $isExcludedFile) {
             $skipped.Add($rel) | Out-Null
@@ -115,6 +123,8 @@ try {
             if ($norm -match "(^|/)(\.venv|node_modules|\.git|\.cache|chroma_db)/") { $bad += $full }
             # 根目录文档必须排除（Technical_Document.pdf 除外）：作品介绍走官网槽位
             if ($norm -notmatch "/" -and $norm -match "\.(pdf|docx|doc)$" -and ($ROOT_DOC_ALLOW -notcontains $full)) { $bad += $full }
+            # doc/ 只能有最新版 PDF；旧版本/源文件不得进包
+            if ($norm -match "^doc/" -and $norm -ne "doc/Technical_Document.pdf") { $bad += $full }
             # 条目名出现制图符号区字符（U+2500–U+257F）说明是 GBK 乱码：5.1 的 Compress-Archive 干的
             if ($full -match "[\u2500-\u257F]") { $bad += ("乱码条目名：" + $full) }
         }
