@@ -34,3 +34,7 @@ jobs:
           node-version: "20"
       - name: Install and build
         run: cd frontend && npm install && npm run build
+      - name: TypeScript typecheck
+        run: cd frontend && npm run typecheck
+      - name: ESLint
+        run: cd frontend && npm run lint

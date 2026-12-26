@@ -16,6 +16,13 @@ import re
 REF_RE = re.compile(r"\[(\d+)\]")
 # 页码上下文整体豁免，避免「第 3 页」被当成待回查的数字
 PAGE_RE = re.compile(r"第\s*\d+(?:\s*[-–~]\s*\d+)?\s*页")
+# arXiv 编号 / DOI / URL / 日期是标识符或时间，不是待回查的量化数值；
+# 否则 Agent 的 arxiv_search 结果里「arXiv:2201.00978」「2022-04-07」会被误判为编造。
+ARXIV_RE = re.compile(r"(?i)(?:\barxiv\s*:?\s*)?\b\d{4}\.\d{4,5}(?:v\d+)?\b")
+DATE_RE = re.compile(r"\b\d{4}[-/.]\d{1,2}(?:[-/.]\d{1,2})?\b")
+URL_RE = re.compile(r"https?://[^\s]+")
+# 行内/行首编号列表（1. / 2、 / 3)）也不是数据断言
+ENUM_RE = re.compile(r"(?<![\w.])\d{1,2}[.、)）](?=\s|[^\d.]|$)")
 # 行首序号（1. / 2、 / (3)）豁免，避免把列表编号当数据
 LIST_MARK_RE = re.compile(r"(?m)^\s*(?:\d+[.、)）]|[（(]\d+[)）])")
 # Markdown 标题 / 小节编号（2.、2.1、- **2.1 ...**）同样是结构标记，不属于数据断言；
@@ -53,10 +60,14 @@ def _to_float(raw):
 
 
 def _clean(text):
-    """剔除不需要回查的数字来源（引用编号、页码、行首序号）。"""
+    """剔除不需要回查的数字来源（引用编号、页码、编号列表、标识符/日期）。"""
     text = REF_RE.sub(" ", text)
     text = PAGE_RE.sub(" ", text)
+    text = URL_RE.sub(" ", text)
+    text = ARXIV_RE.sub(" ", text)
+    text = DATE_RE.sub(" ", text)
     text = LIST_MARK_RE.sub(" ", text)
+    text = ENUM_RE.sub(" ", text)
     text = SECTION_RE.sub(" ", text)
     return text
 
@@ -166,5 +177,5 @@ def _verdict(ok, status, reason, n, cites, invalid, unverified, misplaced):
 def finalize_answer(answer, verdict):
     """按判定结果决定最终下发给前端的答案。"""
     if verdict.get("status") == "fail":
-        return REFUSAL_TEXT
+        return verdict.get("refusal") or REFUSAL_TEXT
     return answer

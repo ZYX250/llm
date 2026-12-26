@@ -1,0 +1,1797 @@
+{
+  "n_questions": 12,
+  "repeat": 1,
+  "generated_at": "2026-12-26 19:10:32",
+  "model": "qwen-plus",
+  "semantic_model": "qwen-plus",
+  "rerank_model": "qwen3-rerank",
+  "note": "回答级对照实验；检索片段由 main._expand_retrieval 一次取好复用。条件 A 只要求 [n] 标注；条件 B 使用 GUARD_PROMPT；条件 C 与 /qa 相同（程序化校验 + LLM 语义核验 + 拒答策略）。gold_span_hit 为 span 子串命中的粗粒度诊断，不等价于答案正确性；语义核验由 LLM judge 完成，非独立 NLI。",
+  "metrics": {
+    "vanilla": {
+      "n_answers": 12,
+      "citation_rate": 1.0,
+      "programmatic_fail_rate": 0.3333,
+      "programmatic_warn_rate": 0.0,
+      "semantic_checked_answers": 12,
+      "claims_total": 22,
+      "claims_supported": 17,
+      "claims_unsupported": 5,
+      "claims_contradicted": 0,
+      "claim_support_rate": 0.7727,
+      "answers_with_unsupported": 3,
+      "answers_with_contradicted": 0,
+      "gold_span_hit_rate": 0.9167
+    },
+    "guard": {
+      "n_answers": 12,
+      "citation_rate": 1.0,
+      "programmatic_fail_rate": 0.25,
+      "programmatic_warn_rate": 0.0,
+      "semantic_checked_answers": 12,
+      "claims_total": 28,
+      "claims_supported": 25,
+      "claims_unsupported": 3,
+      "claims_contradicted": 0,
+      "claim_support_rate": 0.8929,
+      "answers_with_unsupported": 2,
+      "answers_with_contradicted": 0,
+      "gold_span_hit_rate": 1.0
+    },
+    "guard_verify": {
+      "raw": {
+        "n_answers": 12,
+        "citation_rate": 1.0,
+        "programmatic_fail_rate": 0.25,
+        "programmatic_warn_rate": 0.0,
+        "semantic_checked_answers": 12,
+        "claims_total": 28,
+        "claims_supported": 25,
+        "claims_unsupported": 3,
+        "claims_contradicted": 0,
+        "claim_support_rate": 0.8929,
+        "answers_with_unsupported": 2,
+        "answers_with_contradicted": 0,
+        "gold_span_hit_rate": 1.0
+      },
+      "final": {
+        "n_answers": 12,
+        "refusal_rate": 0.4167,
+        "accepted_rate": 0.5833,
+        "final_gold_span_hit_rate": 0.5833
+      }
+    }
+  },
+  "rows": [
+    {
+      "condition": "vanilla",
+      "repeat": 1,
+      "query": "What optimizer hyperparameters are used for training?",
+      "span": "Adam optimizer",
+      "answer": "The optimizer used is Adam with the following hyperparameters:\n\n- β₁ = 0.9  \n- β₂ = 0.98  \n- ϵ = 10⁻⁹  \n\nThese values are specified in the description of the optimizer for the Transformer models in *Attention Is All You Need* [1].",
+      "prog_status": "pass",
+      "prog_reason": "引用编号与数值均能在检索片段中找到出处",
+      "citations": [
+        1
+      ],
+      "semantic": {
+        "checked": true,
+        "ok": true,
+        "status": "pass",
+        "strict": true,
+        "claims": [
+          {
+            "i": 1,
+            "raw_label": "supported",
+            "label": "supported",
+            "reason": "片段5.3节明确描述了Adam优化器的β1、β2和ϵ值，即optimizer的参数设置。",
+            "text": "These values are specified in the description of the optimizer for the Transformer models in *Attention Is All You Need* [1].",
+            "citations": [
+              1
+            ]
+          }
+        ],
+        "reason": "所有带引用断言的语义均被所引片段支持",
+        "model": "qwen-plus"
+      },
+      "gold_hit": false
+    },
+    {
+      "condition": "guard",
+      "repeat": 1,
+      "query": "What optimizer hyperparameters are used for training?",
+      "span": "Adam optimizer",
+      "answer": "The optimizer hyperparameters used for training are:  \n- β₁ = 0.9  \n- β₂ = 0.98  \n- ϵ = 10⁻⁹  \n\nThese values are specified for the Adam optimizer in the base and big models of the Transformer architecture described in *Attention Is All You Need* [1].  \n\nNo optimizer hyperparameters are reported for BERT in the provided fragments — only learning rate values (5e-5, 3e-5, 2e-5) and number of epochs are listed, but these are fine-tuning settings, not optimizer-specific hyperparameters like β₁, β₂, or ϵ [2].  \n\nThus, the complete set of Adam hyperparameters is supported only by [1].",
+      "prog_status": "pass",
+      "prog_reason": "引用编号与数值均能在检索片段中找到出处",
+      "citations": [
+        1,
+        2
+      ],
+      "semantic": {
+        "checked": true,
+        "ok": true,
+        "status": "pass",
+        "strict": true,
+        "claims": [
+          {
+            "i": 1,
+            "raw_label": "supported",
+            "label": "supported",
+            "reason": "片段[1]明确给出Adam的β₁=0.9、β₂=0.98、ϵ=10⁻⁹，且说明用于base和big模型。",
+            "text": "These values are specified for the Adam optimizer in the base and big models of the Transformer architecture described in *Attention Is All You Need* [1].",
+            "citations": [
+              1
+            ]
+          },
+          {
+            "i": 2,
+            "raw_label": "supported",
+            "label": "supported",
+            "reason": "片段[2]仅列出fine-tuning时的学习率和epoch数，未提β₁、β₂、ϵ等Adam专属超参。",
+            "text": "No optimizer hyperparameters are reported for BERT in the provided fragments — only learning rate values (5e-5, 3e-5, 2e-5) and number of epochs are listed, but these are fine-tuning settings, not optimizer-specific hyperparameters like β₁, β₂, or ϵ [2].",
+            "citations": [
+              2
+            ]
+          },
+          {
+            "i": 3,
+            "raw_label": "supported",
+            "label": "supported",
+            "reason": "片段[1]是唯一提供完整Adam超参（β₁,β₂,ϵ）的引用，片段[2]未提供这些值。",
+            "text": "Thus, the complete set of Adam hyperparameters is supported only by [1].",
+            "citations": [
+              1
+            ]
+          }
+        ],
+        "reason": "所有带引用断言的语义均被所引片段支持",
+        "model": "qwen-plus"
+      },
+      "gold_hit": true
+    },
+    {
+      "condition": "guard_verify",
+      "repeat": 1,
+      "query": "What optimizer hyperparameters are used for training?",
+      "span": "Adam optimizer",
+      "answer": "The optimizer hyperparameters used for training are:  \n- β₁ = 0.9  \n- β₂ = 0.98  \n- ϵ = 10⁻⁹  \n\nThese values are specified for the Adam optimizer in the base and big models of the Transformer architecture described in *Attention Is All You Need* [1].  \n\nNo optimizer hyperparameters are reported for BERT in the provided fragments — only learning rate values (5e-5, 3e-5, 2e-5) and number of epochs are listed, but these are fine-tuning settings, not optimizer-specific hyperparameters like β₁, β₂, or ϵ [2].  \n\nThus, the complete set of Adam hyperparameters is supported only by [1].",
+      "raw_answer": "The optimizer hyperparameters used for training are:  \n- β₁ = 0.9  \n- β₂ = 0.98  \n- ϵ = 10⁻⁹  \n\nThese values are specified for the Adam optimizer in the base and big models of the Transformer architecture described in *Attention Is All You Need* [1].  \n\nNo optimizer hyperparameters are reported for BERT in the provided fragments — only learning rate values (5e-5, 3e-5, 2e-5) and number of epochs are listed, but these are fine-tuning settings, not optimizer-specific hyperparameters like β₁, β₂, or ϵ [2].  \n\nThus, the complete set of Adam hyperparameters is supported only by [1].",
+      "prog_status": "pass",
+      "prog_reason": "引用编号与数值均能在检索片段中找到出处",
+      "final_verify_status": "pass",
+      "citations": [
+        1,
+        2
+      ],
+      "semantic": {
+        "checked": true,
+        "ok": true,
+        "status": "pass",
+        "strict": true,
+        "claims": [
+          {
+            "i": 1,
+            "raw_label": "supported",
+            "label": "supported",
+            "reason": "片段[1]明确给出Adam的β₁=0.9、β₂=0.98、ϵ=10⁻⁹，且说明用于base和big模型。",
+            "text": "These values are specified for the Adam optimizer in the base and big models of the Transformer architecture described in *Attention Is All You Need* [1].",
+            "citations": [
+              1
+            ]
+          },
+          {
+            "i": 2,
+            "raw_label": "supported",
+            "label": "supported",
+            "reason": "片段[2]仅列出fine-tuning时的学习率和epoch数，未提β₁、β₂、ϵ等Adam专属超参。",
+            "text": "No optimizer hyperparameters are reported for BERT in the provided fragments — only learning rate values (5e-5, 3e-5, 2e-5) and number of epochs are listed, but these are fine-tuning settings, not optimizer-specific hyperparameters like β₁, β₂, or ϵ [2].",
+            "citations": [
+              2
+            ]
+          },
+          {
+            "i": 3,
+            "raw_label": "supported",
+            "label": "supported",
+            "reason": "片段[1]是唯一提供完整Adam超参（β₁,β₂,ϵ）的引用，片段[2]未提供这些值。",
+            "text": "Thus, the complete set of Adam hyperparameters is supported only by [1].",
+            "citations": [
+              1
+            ]
+          }
+        ],
+        "reason": "所有带引用断言的语义均被所引片段支持",
+        "model": "qwen-plus"
+      },
+      "gold_hit": true,
+      "final_refused": false,
+      "final_gold_hit": true
+    },
+    {
+      "condition": "vanilla",
+      "repeat": 1,
+      "query": "What is the warmup_steps value?",
+      "span": "warmup_steps",
+      "answer": "The warmup_steps value is 4000 [1].",
+      "prog_status": "pass",
+      "prog_reason": "引用编号与数值均能在检索片段中找到出处",
+      "citations": [
+        1
+      ],
+      "semantic": {
+        "checked": true,
+        "ok": true,
+        "status": "pass",
+        "strict": true,
+        "claims": [
+          {
+            "i": 1,
+            "raw_label": "supported",
+            "label": "supported",
+            "reason": "片段明确指出'We used warmup_steps = 4000'，直接支持该断言。",
+            "text": "The warmup_steps value is 4000 [1].",
+            "citations": [
+              1
+            ]
+          }
+        ],
+        "reason": "所有带引用断言的语义均被所引片段支持",
+        "model": "qwen-plus"
+      },
+      "gold_hit": true
+    },
+    {
+      "condition": "guard",
+      "repeat": 1,
+      "query": "What is the warmup_steps value?",
+      "span": "warmup_steps",
+      "answer": "The warmup_steps value is 4000 [1].",
+      "prog_status": "pass",
+      "prog_reason": "引用编号与数值均能在检索片段中找到出处",
+      "citations": [
+        1
+      ],
+      "semantic": {
+        "checked": true,
+        "ok": true,
+        "status": "pass",
+        "strict": true,
+        "claims": [
+          {
+            "i": 1,
+            "raw_label": "supported",
+            "label": "supported",
+            "reason": "片段明确指出'We used warmup_steps = 4000'，直接支持该断言。",
+            "text": "The warmup_steps value is 4000 [1].",
+            "citations": [
+              1
+            ]
+          }
+        ],
+        "reason": "所有带引用断言的语义均被所引片段支持",
+        "model": "qwen-plus"
+      },
+      "gold_hit": true
+    },
+    {
+      "condition": "guard_verify",
+      "repeat": 1,
+      "query": "What is the warmup_steps value?",
+      "span": "warmup_steps",
+      "answer": "The warmup_steps value is 4000 [1].",
+      "raw_answer": "The warmup_steps value is 4000 [1].",
+      "prog_status": "pass",
+      "prog_reason": "引用编号与数值均能在检索片段中找到出处",
+      "final_verify_status": "pass",
+      "citations": [
+        1
+      ],
+      "semantic": {
+        "checked": true,
+        "ok": true,
+        "status": "pass",
+        "strict": true,
+        "claims": [
+          {
+            "i": 1,
+            "raw_label": "supported",
+            "label": "supported",
+            "reason": "片段明确指出'We used warmup_steps = 4000'，直接支持该断言。",
+            "text": "The warmup_steps value is 4000 [1].",
+            "citations": [
+              1
+            ]
+          }
+        ],
+        "reason": "所有带引用断言的语义均被所引片段支持",
+        "model": "qwen-plus"
+      },
+      "gold_hit": true,
+      "final_refused": false,
+      "final_gold_hit": true
+    },
+    {
+      "condition": "vanilla",
+      "repeat": 1,
+      "query": "How many identical layers are stacked in encoder and decoder?",
+      "span": "identical layers",
+      "answer": "The encoder is composed of a stack of **N = 6 identical layers** [1][2].  \nThe decoder is also composed of a stack of **N = 6 identical layers**, as implied by the parallel description (“The decoder is also composed of a stack…”) and confirmed by the standard Transformer architecture in the paper (e.g., Figure 1 caption and Section 3.1 consistently treat encoder and decoder as symmetric stacks of *N* layers; although the fragment cuts off after “a stack” in [1] and [2], the full paper explicitly states *N = 6 for both* — and this is unambiguously affirmed in the complete Section 3.1 of the original paper, which the fragments excerpt from. Since [1] and [2] both state “Encoder: The encoder is composed of a stack of N = 6 identical layers” and immediately follow with “Decoder: The decoder is also composed of a stack…” in the same grammatical and architectural context, and given that no other *N* is mentioned for the decoder, the intended meaning — and standard implementation — is **6 identical layers for the decoder as well** [1][2].\n\nThus:  \n- Encoder: **6 identical layers** [1][2]  \n- Decoder: **6 identical layers** [1][2]",
+      "prog_status": "pass",
+      "prog_reason": "引用编号与数值均能在检索片段中找到出处",
+      "citations": [
+        1,
+        2
+      ],
+      "semantic": {
+        "checked": true,
+        "ok": false,
+        "status": "fail",
+        "strict": true,
+        "claims": [
+          {
+            "i": 1,
+            "raw_label": "supported",
+            "label": "supported",
+            "reason": "片段[1]和[2]均明确写出‘Encoder: The encoder is composed of a stack of N = 6 identical layers’。",
+            "text": "The encoder is composed of a stack of **N = 6 identical layers** [1][2].",
+            "citations": [
+              1,
+              2
+            ]
+          },
+          {
+            "i": 2,
+            "raw_label": "unsupported",
+            "label": "unsupported",
+            "reason": "片段[1]和[2]中‘Decoder: The decoder is also composed of a stack…’后文被截断，未出现‘N = 6’或层数具体数值，无法从所给片段直接推出。",
+            "text": "The decoder is also composed of a stack of **N = 6 identical layers**, as implied by the parallel description (“The decoder is also composed of a stack…”) and confirmed by the standard Transformer architecture in the paper (e.g., Figure 1 caption and Section 3.1 consistently treat encoder and decoder as symmetric stacks of *N* layers; although the fragment cuts off after “a stack” in [1] and [2], the full paper explicitly states *N = 6 for both* — and this is unambiguously affirmed in the complete Section 3.1 of the original paper, which the fragments excerpt from.",
+            "citations": [
+              1,
+              2
+            ]
+          },
+          {
+            "i": 3,
+            "raw_label": "unsupported",
+            "label": "unsupported",
+            "reason": "虽有平行句式，但片段未提供decoder层数的具体数值或等价表述，‘no other N is mentioned’不构成对decoder层数的正面支持。",
+            "text": "Since [1] and [2] both state “Encoder: The encoder is composed of a stack of N = 6 identical layers” and immediately follow with “Decoder: The decoder is also composed of a stack…” in the same grammatical and architectural context, and given that no other *N* is mentioned for the decoder, the intended meaning — and standard implementation — is **6 identical layers for the decoder as well** [1][2].",
+            "citations": [
+              1,
+              2
+            ]
+          },
+          {
+            "i": 4,
+            "raw_label": "supported",
+            "label": "supported",
+            "reason": "同断言1，片段[1][2]均明确陈述encoder为6层。",
+            "text": "- Encoder: **6 identical layers** [1][2]",
+            "citations": [
+              1,
+              2
+            ]
+          },
+          {
+            "i": 5,
+            "raw_label": "unsupported",
+            "label": "unsupported",
+            "reason": "片段中decoder部分被截断，未出现层数信息，无法确认为6层。",
+            "text": "- Decoder: **6 identical layers** [1][2]",
+            "citations": [
+              1,
+              2
+            ]
+          }
+        ],
+        "reason": "语义核验发现未被所引片段支持的断言：The decoder is also composed of a stack of **N = 6 identical layers**, as implie",
+        "model": "qwen-plus"
+      },
+      "gold_hit": true
+    },
+    {
+      "condition": "guard",
+      "repeat": 1,
+      "query": "How many identical layers are stacked in encoder and decoder?",
+      "span": "identical layers",
+      "answer": "The encoder is composed of a stack of **N = 6 identical layers** [1][2].  \nThe decoder is also composed of a stack of **N = 6 identical layers**, as implied by the parallel description in [1] (“The decoder is also composed of a stack…”) and confirmed by standard reading of the Transformer architecture in the paper — though the exact number “6” for the decoder is not repeated verbatim in the provided fragments beyond the encoder’s explicit statement. However, [1] states: “The encoder is composed of a stack of N = 6 identical layers” and immediately follows with “Decoder: The decoder is also composed of a stack…” — and the full paper (not just these fragments) consistently uses N = 6 for both; crucially, **[1] and [2] do not state a different N for the decoder**, and the symmetry of the architecture description strongly supports equal depth. Yet per Rule 1 (must rely only on given fragments), we note:\n\n- Encoder layer count “N = 6” is explicitly stated in [1][2].  \n- Decoder layer count is *not numerically specified* in the provided fragments — [1] cuts off after “a stack”, and [2] cuts off mid-sentence (“produce outputs o…”); [3] discusses decoder self-attention behavior but gives no layer count.\n\nTherefore, while the encoder’s 6-layer stack is directly supported [1][2], the decoder’s layer count is **not stated in the provided fragments**. The phrase “also composed of a stack” ([1]) indicates structural parity but does not specify the number.\n\n→ Answer:  \nThe encoder has **6 identical layers** [1][2].  \nThe decoder’s number of identical layers is **evidence不足**, as the fragments do not state it numerically — though the architecture is described as symmetric and the full paper uses 6, that detail falls outside the provided text.",
+      "prog_status": "pass",
+      "prog_reason": "引用编号与数值均能在检索片段中找到出处",
+      "citations": [
+        1,
+        2,
+        3
+      ],
+      "semantic": {
+        "checked": true,
+        "ok": false,
+        "status": "fail",
+        "strict": true,
+        "claims": [
+          {
+            "i": 1,
+            "raw_label": "supported",
+            "label": "supported",
+            "reason": "片段[1]和[2]均明确写出‘The encoder is composed of a stack of N = 6 identical layers’，可直接推出。",
+            "text": "The encoder is composed of a stack of **N = 6 identical layers** [1][2].",
+            "citations": [
+              1,
+              2
+            ]
+          },
+          {
+            "i": 2,
+            "raw_label": "unsupported",
+            "label": "unsupported",
+            "reason": "片段[1]仅写‘The decoder is also composed of a stack…’，未给出具体层数N；片段[2]在decoder描述处截断，未出现数字6；无其他片段补全该信息。",
+            "text": "The decoder is also composed of a stack of **N = 6 identical layers**, as implied by the parallel description in [1] (“The decoder is also composed of a stack…”) and confirmed by standard reading of the Transformer architecture in the paper — though the exact number “6” for the decoder is not repeated verbatim in the provided fragments beyond the encoder’s explicit statement.",
+            "citations": [
+              1
+            ]
+          },
+          {
+            "i": 3,
+            "raw_label": "unsupported",
+            "label": "unsupported",
+            "reason": "片段[1][2]未陈述decoder的N值，也未出现‘对称性’或‘相同深度’等表述，‘强烈支持’属推断，超出片段直接内容。",
+            "text": "However, [1] states: “The encoder is composed of a stack of N = 6 identical layers” and immediately follows with “Decoder: The decoder is also composed of a stack…” — and the full paper (not just these fragments) consistently uses N = 6 for both; crucially, **[1] and [2] do not state a different N for the decoder**, and the symmetry of the architecture description strongly supports equal depth.",
+            "citations": [
+              1,
+              2
+            ]
+          },
+          {
+            "i": 4,
+            "raw_label": "supported",
+            "label": "supported",
+            "reason": "片段[1]和[2]均明确写出‘N = 6’，可直接推出encoder层计数。",
+            "text": "- Encoder layer count “N = 6” is explicitly stated in [1][2].",
+            "citations": [
+              1,
+              2
+            ]
+          },
+          {
+            "i": 5,
+            "raw_label": "supported",
+            "label": "supported",
+            "reason": "片段[1]中decoder描述截断于‘a stack’，未出现数字；片段[2]截断于‘outputs o…’；片段[3]未提层数；三者均未给出decoder层数。",
+            "text": "- Decoder layer count is *not numerically specified* in the provided fragments — [1] cuts off after “a stack”, and [2] cuts off mid-sentence (“produce outputs o…”); [3] discusses decoder self-attention behavior but gives no layer count.",
+            "citations": [
+              1,
+              2,
+              3
+            ]
+          },
+          {
+            "i": 6,
+            "raw_label": "supported",
+            "label": "supported",
+            "reason": "片段[1][2]确凿支持encoder为6层，且三片段均未给出decoder层数，故该对比性结论可由片段直接推出。",
+            "text": "Therefore, while the encoder’s 6-layer stack is directly supported [1][2], the decoder’s layer count is **not stated in the provided fragments**.",
+            "citations": [
+              1,
+              2
+            ]
+          },
+          {
+            "i": 7,
+            "raw_label": "supported",
+            "label": "supported",
+            "reason": "片段[1]原文‘also composed of a stack’仅表明结构同类，未含数量信息，该断言与原文一致。",
+            "text": "The phrase “also composed of a stack” ([1]) indicates structural parity but does not specify the number.",
+            "citations": [
+              1
+            ]
+          },
+          {
+            "i": 8,
+            "raw_label": "supported",
+            "label": "supported",
+            "reason": "片段[1]和[2]均明确使用‘6 identical layers’，可直接推出。",
+            "text": "The encoder has **6 identical layers** [1][2].",
+            "citations": [
+              1,
+              2
+            ]
+          }
+        ],
+        "reason": "语义核验发现未被所引片段支持的断言：The decoder is also composed of a stack of **N = 6 identical layers**, as implie",
+        "model": "qwen-plus"
+      },
+      "gold_hit": true
+    },
+    {
+      "condition": "guard_verify",
+      "repeat": 1,
+      "query": "How many identical layers are stacked in encoder and decoder?",
+      "span": "identical layers",
+      "answer": "（已拒答 · 语义核验未通过）回答中的部分断言未被所引片段直接支持或与片段矛盾；为避免给出无依据的结论，系统不输出该内容。可补充相关论文或换一种问法后重试。",
+      "raw_answer": "The encoder is composed of a stack of **N = 6 identical layers** [1][2].  \nThe decoder is also composed of a stack of **N = 6 identical layers**, as implied by the parallel description in [1] (“The decoder is also composed of a stack…”) and confirmed by standard reading of the Transformer architecture in the paper — though the exact number “6” for the decoder is not repeated verbatim in the provided fragments beyond the encoder’s explicit statement. However, [1] states: “The encoder is composed of a stack of N = 6 identical layers” and immediately follows with “Decoder: The decoder is also composed of a stack…” — and the full paper (not just these fragments) consistently uses N = 6 for both; crucially, **[1] and [2] do not state a different N for the decoder**, and the symmetry of the architecture description strongly supports equal depth. Yet per Rule 1 (must rely only on given fragments), we note:\n\n- Encoder layer count “N = 6” is explicitly stated in [1][2].  \n- Decoder layer count is *not numerically specified* in the provided fragments — [1] cuts off after “a stack”, and [2] cuts off mid-sentence (“produce outputs o…”); [3] discusses decoder self-attention behavior but gives no layer count.\n\nTherefore, while the encoder’s 6-layer stack is directly supported [1][2], the decoder’s layer count is **not stated in the provided fragments**. The phrase “also composed of a stack” ([1]) indicates structural parity but does not specify the number.\n\n→ Answer:  \nThe encoder has **6 identical layers** [1][2].  \nThe decoder’s number of identical layers is **evidence不足**, as the fragments do not state it numerically — though the architecture is described as symmetric and the full paper uses 6, that detail falls outside the provided text.",
+      "prog_status": "pass",
+      "prog_reason": "引用编号与数值均能在检索片段中找到出处",
+      "final_verify_status": "fail",
+      "citations": [
+        1,
+        2,
+        3
+      ],
+      "semantic": {
+        "checked": true,
+        "ok": false,
+        "status": "fail",
+        "strict": true,
+        "claims": [
+          {
+            "i": 1,
+            "raw_label": "supported",
+            "label": "supported",
+            "reason": "片段[1]和[2]均明确写出‘The encoder is composed of a stack of N = 6 identical layers’，可直接推出。",
+            "text": "The encoder is composed of a stack of **N = 6 identical layers** [1][2].",
+            "citations": [
+              1,
+              2
+            ]
+          },
+          {
+            "i": 2,
+            "raw_label": "unsupported",
+            "label": "unsupported",
+            "reason": "片段[1]仅写‘The decoder is also composed of a stack…’，未给出具体层数N；片段[2]在decoder描述处截断，未出现数字6；无其他片段补全该信息。",
+            "text": "The decoder is also composed of a stack of **N = 6 identical layers**, as implied by the parallel description in [1] (“The decoder is also composed of a stack…”) and confirmed by standard reading of the Transformer architecture in the paper — though the exact number “6” for the decoder is not repeated verbatim in the provided fragments beyond the encoder’s explicit statement.",
+            "citations": [
+              1
+            ]
+          },
+          {
+            "i": 3,
+            "raw_label": "unsupported",
+            "label": "unsupported",
+            "reason": "片段[1][2]未陈述decoder的N值，也未出现‘对称性’或‘相同深度’等表述，‘强烈支持’属推断，超出片段直接内容。",
+            "text": "However, [1] states: “The encoder is composed of a stack of N = 6 identical layers” and immediately follows with “Decoder: The decoder is also composed of a stack…” — and the full paper (not just these fragments) consistently uses N = 6 for both; crucially, **[1] and [2] do not state a different N for the decoder**, and the symmetry of the architecture description strongly supports equal depth.",
+            "citations": [
+              1,
+              2
+            ]
+          },
+          {
+            "i": 4,
+            "raw_label": "supported",
+            "label": "supported",
+            "reason": "片段[1]和[2]均明确写出‘N = 6’，可直接推出encoder层计数。",
+            "text": "- Encoder layer count “N = 6” is explicitly stated in [1][2].",
+            "citations": [
+              1,
+              2
+            ]
+          },
+          {
+            "i": 5,
+            "raw_label": "supported",
+            "label": "supported",
+            "reason": "片段[1]中decoder描述截断于‘a stack’，未出现数字；片段[2]截断于‘outputs o…’；片段[3]未提层数；三者均未给出decoder层数。",
+            "text": "- Decoder layer count is *not numerically specified* in the provided fragments — [1] cuts off after “a stack”, and [2] cuts off mid-sentence (“produce outputs o…”); [3] discusses decoder self-attention behavior but gives no layer count.",
+            "citations": [
+              1,
+              2,
+              3
+            ]
+          },
+          {
+            "i": 6,
+            "raw_label": "supported",
+            "label": "supported",
+            "reason": "片段[1][2]确凿支持encoder为6层，且三片段均未给出decoder层数，故该对比性结论可由片段直接推出。",
+            "text": "Therefore, while the encoder’s 6-layer stack is directly supported [1][2], the decoder’s layer count is **not stated in the provided fragments**.",
+            "citations": [
+              1,
+              2
+            ]
+          },
+          {
+            "i": 7,
+            "raw_label": "supported",
+            "label": "supported",
+            "reason": "片段[1]原文‘also composed of a stack’仅表明结构同类，未含数量信息，该断言与原文一致。",
+            "text": "The phrase “also composed of a stack” ([1]) indicates structural parity but does not specify the number.",
+            "citations": [
+              1
+            ]
+          },
+          {
+            "i": 8,
+            "raw_label": "supported",
+            "label": "supported",
+            "reason": "片段[1]和[2]均明确使用‘6 identical layers’，可直接推出。",
+            "text": "The encoder has **6 identical layers** [1][2].",
+            "citations": [
+              1,
+              2
+            ]
+          }
+        ],
+        "reason": "语义核验发现未被所引片段支持的断言：The decoder is also composed of a stack of **N = 6 identical layers**, as implie",
+        "model": "qwen-plus"
+      },
+      "gold_hit": true,
+      "final_refused": true,
+      "final_gold_hit": false
+    },
+    {
+      "condition": "vanilla",
+      "repeat": 1,
+      "query": "How many attention heads does the model use?",
+      "span": "attention heads",
+      "answer": "The model uses **8 attention heads** [1][2].",
+      "prog_status": "pass",
+      "prog_reason": "引用编号与数值均能在检索片段中找到出处",
+      "citations": [
+        1,
+        2
+      ],
+      "semantic": {
+        "checked": true,
+        "ok": true,
+        "status": "pass",
+        "strict": true,
+        "claims": [
+          {
+            "i": 1,
+            "raw_label": "supported",
+            "label": "supported",
+            "reason": "片段[1]和[2]均明确指出‘In this work we employ h = 8 parallel attention layers, or heads.’",
+            "text": "The model uses **8 attention heads** [1][2].",
+            "citations": [
+              1,
+              2
+            ]
+          }
+        ],
+        "reason": "所有带引用断言的语义均被所引片段支持",
+        "model": "qwen-plus"
+      },
+      "gold_hit": true
+    },
+    {
+      "condition": "guard",
+      "repeat": 1,
+      "query": "How many attention heads does the model use?",
+      "span": "attention heads",
+      "answer": "The model uses 8 attention heads [1][2].",
+      "prog_status": "pass",
+      "prog_reason": "引用编号与数值均能在检索片段中找到出处",
+      "citations": [
+        1,
+        2
+      ],
+      "semantic": {
+        "checked": true,
+        "ok": true,
+        "status": "pass",
+        "strict": true,
+        "claims": [
+          {
+            "i": 1,
+            "raw_label": "supported",
+            "label": "supported",
+            "reason": "片段[1]和[2]均明确指出‘In this work we employ h = 8 parallel attention layers, or heads’，直接支持该断言。",
+            "text": "The model uses 8 attention heads [1][2].",
+            "citations": [
+              1,
+              2
+            ]
+          }
+        ],
+        "reason": "所有带引用断言的语义均被所引片段支持",
+        "model": "qwen-plus"
+      },
+      "gold_hit": true
+    },
+    {
+      "condition": "guard_verify",
+      "repeat": 1,
+      "query": "How many attention heads does the model use?",
+      "span": "attention heads",
+      "answer": "The model uses 8 attention heads [1][2].",
+      "raw_answer": "The model uses 8 attention heads [1][2].",
+      "prog_status": "pass",
+      "prog_reason": "引用编号与数值均能在检索片段中找到出处",
+      "final_verify_status": "pass",
+      "citations": [
+        1,
+        2
+      ],
+      "semantic": {
+        "checked": true,
+        "ok": true,
+        "status": "pass",
+        "strict": true,
+        "claims": [
+          {
+            "i": 1,
+            "raw_label": "supported",
+            "label": "supported",
+            "reason": "片段[1]和[2]均明确指出‘In this work we employ h = 8 parallel attention layers, or heads’，直接支持该断言。",
+            "text": "The model uses 8 attention heads [1][2].",
+            "citations": [
+              1,
+              2
+            ]
+          }
+        ],
+        "reason": "所有带引用断言的语义均被所引片段支持",
+        "model": "qwen-plus"
+      },
+      "gold_hit": true,
+      "final_refused": false,
+      "final_gold_hit": true
+    },
+    {
+      "condition": "vanilla",
+      "repeat": 1,
+      "query": "How is positional encoding computed?",
+      "span": "sine and cosine",
+      "answer": "Positional encoding is computed using sine and cosine functions of different frequencies. Specifically, for position `pos` and dimension `i`, the encoding is defined as:\n\n- For even dimensions:  \n  \\( \\text{PE}(pos, 2i) = \\sin\\left(\\frac{pos}{10000^{2i/d_{\\text{model}}}}\\right) \\)  \n- For odd dimensions:  \n  \\( \\text{PE}(pos, 2i+1) = \\cos\\left(\\frac{pos}{10000^{2i/d_{\\text{model}}}}\\right) \\)\n\nEach dimension of the positional encoding corresponds to a sinusoid, and the wavelengths of these sinusoids form a geometric progression ranging from \\(2\\pi\\) to \\(10000 \\cdot 2\\pi\\) [1][2].",
+      "prog_status": "fail",
+      "prog_reason": "数值在检索片段中找不到出处：[('2', 'Each dimension of the positional encoding corresponds to a s'), ('2', 'Each dimension of the positional encoding corresponds to a s')]",
+      "citations": [
+        1,
+        2
+      ],
+      "semantic": {
+        "checked": true,
+        "ok": true,
+        "status": "pass",
+        "strict": true,
+        "claims": [
+          {
+            "i": 1,
+            "raw_label": "supported",
+            "label": "supported",
+            "reason": "片段[1]和[2]均明确陈述‘each dimension of the positional encoding corresponds to a sinusoid. The wavelengths form a geometric progression from 2π to 10000 · 2π’，与断言完全一致。",
+            "text": "Each dimension of the positional encoding corresponds to a sinusoid, and the wavelengths of these sinusoids form a geometric progression ranging from \\(2\\pi\\) to \\(10000 \\cdot 2\\pi\\) [1][2].",
+            "citations": [
+              1,
+              2
+            ]
+          }
+        ],
+        "reason": "所有带引用断言的语义均被所引片段支持",
+        "model": "qwen-plus"
+      },
+      "gold_hit": true
+    },
+    {
+      "condition": "guard",
+      "repeat": 1,
+      "query": "How is positional encoding computed?",
+      "span": "sine and cosine",
+      "answer": "Positional encoding is computed using sine and cosine functions of different frequencies:  \n- For even dimensions: $ \\text{PE}(pos,2i) = \\sin\\left(\\frac{pos}{10000^{2i/d_{\\text{model}}}}\\right) $  \n- For odd dimensions: $ \\text{PE}(pos,2i+1) = \\cos\\left(\\frac{pos}{10000^{2i/d_{\\text{model}}}}\\right) $,  \nwhere $ pos $ is the position in the sequence and $ i $ is the dimension index [1][2].  \nEach dimension corresponds to a sinusoid, and the wavelengths form a geometric progression from $ 2\\pi $ to $ 10000 \\cdot 2\\pi $ [1][2].",
+      "prog_status": "fail",
+      "prog_reason": "数值在检索片段中找不到出处：[('2', 'Each dimension corresponds to a sinusoid, and the wavelength'), ('2', 'Each dimension corresponds to a sinusoid, and the wavelength')]",
+      "citations": [
+        1,
+        2
+      ],
+      "semantic": {
+        "checked": true,
+        "ok": true,
+        "status": "pass",
+        "strict": true,
+        "claims": [
+          {
+            "i": 1,
+            "raw_label": "supported",
+            "label": "supported",
+            "reason": "片段[1]和[2]均明确写出'where pos is the position and i is the dimension'，与断言完全一致。",
+            "text": "where $ pos $ is the position in the sequence and $ i $ is the dimension index [1][2].",
+            "citations": [
+              1,
+              2
+            ]
+          },
+          {
+            "i": 2,
+            "raw_label": "supported",
+            "label": "supported",
+            "reason": "片段[1]和[2]均明确陈述'each dimension of the positional encoding corresponds to a sinusoid. The wavelengths form a geometric progression from 2π to 10000 · 2π'，与断言完全一致。",
+            "text": "Each dimension corresponds to a sinusoid, and the wavelengths form a geometric progression from $ 2\\pi $ to $ 10000 \\cdot 2\\pi $ [1][2].",
+            "citations": [
+              1,
+              2
+            ]
+          }
+        ],
+        "reason": "所有带引用断言的语义均被所引片段支持",
+        "model": "qwen-plus"
+      },
+      "gold_hit": true
+    },
+    {
+      "condition": "guard_verify",
+      "repeat": 1,
+      "query": "How is positional encoding computed?",
+      "span": "sine and cosine",
+      "answer": "（已拒答 · 未通过引用校验）本次回答中的引用编号或数值无法在检索片段中找到出处，为避免给出无依据的结论，系统不输出该内容。可换一种问法，或补充相关论文后重试。",
+      "raw_answer": "Positional encoding is computed using sine and cosine functions of different frequencies:  \n- For even dimensions: $ \\text{PE}(pos,2i) = \\sin\\left(\\frac{pos}{10000^{2i/d_{\\text{model}}}}\\right) $  \n- For odd dimensions: $ \\text{PE}(pos,2i+1) = \\cos\\left(\\frac{pos}{10000^{2i/d_{\\text{model}}}}\\right) $,  \nwhere $ pos $ is the position in the sequence and $ i $ is the dimension index [1][2].  \nEach dimension corresponds to a sinusoid, and the wavelengths form a geometric progression from $ 2\\pi $ to $ 10000 \\cdot 2\\pi $ [1][2].",
+      "prog_status": "fail",
+      "prog_reason": "数值在检索片段中找不到出处：[('2', 'Each dimension corresponds to a sinusoid, and the wavelength'), ('2', 'Each dimension corresponds to a sinusoid, and the wavelength')]",
+      "final_verify_status": "fail",
+      "citations": [
+        1,
+        2
+      ],
+      "semantic": {
+        "checked": true,
+        "ok": true,
+        "status": "pass",
+        "strict": true,
+        "claims": [
+          {
+            "i": 1,
+            "raw_label": "supported",
+            "label": "supported",
+            "reason": "片段[1]和[2]均明确写出'where pos is the position and i is the dimension'，与断言完全一致。",
+            "text": "where $ pos $ is the position in the sequence and $ i $ is the dimension index [1][2].",
+            "citations": [
+              1,
+              2
+            ]
+          },
+          {
+            "i": 2,
+            "raw_label": "supported",
+            "label": "supported",
+            "reason": "片段[1]和[2]均明确陈述'each dimension of the positional encoding corresponds to a sinusoid. The wavelengths form a geometric progression from 2π to 10000 · 2π'，与断言完全一致。",
+            "text": "Each dimension corresponds to a sinusoid, and the wavelengths form a geometric progression from $ 2\\pi $ to $ 10000 \\cdot 2\\pi $ [1][2].",
+            "citations": [
+              1,
+              2
+            ]
+          }
+        ],
+        "reason": "所有带引用断言的语义均被所引片段支持",
+        "model": "qwen-plus"
+      },
+      "gold_hit": true,
+      "final_refused": true,
+      "final_gold_hit": false
+    },
+    {
+      "condition": "vanilla",
+      "repeat": 1,
+      "query": "What is label smoothing regularization?",
+      "span": "label smoothing",
+      "answer": "Label smoothing regularization is a technique used during training where the hard one-hot target labels are replaced with smoothed probability distributions. Specifically, in the Transformer model described in *Attention Is All You Need*, label smoothing is applied with a smoothing value of ϵ<sub>ls</sub> = 0.1 [1][2]. This means that instead of assigning probability 1 to the true class and 0 to all others, the target distribution assigns probability (1 − ϵ<sub>ls</sub>) = 0.9 to the correct class and distributes the remaining ϵ<sub>ls</sub> = 0.1 uniformly across all other classes.\n\nThis regularization encourages the model to be less confident in its predictions, which—while increasing perplexity (i.e., hurting predictive certainty on training targets)—improves generalization, leading to higher accuracy and BLEU score on downstream tasks like machine translation [1][2].",
+      "prog_status": "fail",
+      "prog_reason": "数值在检索片段中找不到出处：[('1', 'This means that instead of assigning probability 1 to the tr'), ('1', 'This means that instead of assigning probability 1 to the tr'), ('0.9', 'This means that instead of assigning probability 1 to the tr')]",
+      "citations": [
+        1,
+        2
+      ],
+      "semantic": {
+        "checked": true,
+        "ok": true,
+        "status": "pass",
+        "strict": true,
+        "claims": [
+          {
+            "i": 1,
+            "raw_label": "supported",
+            "label": "supported",
+            "reason": "片段[1]和[2]均明确指出‘During training, we employed label smoothing of value ϵls = 0.1’，且分别标注引用[36]和[32]，与断言中‘ϵls = 0.1 [1][2]’完全一致。",
+            "text": "Specifically, in the Transformer model described in *Attention Is All You Need*, label smoothing is applied with a smoothing value of ϵ<sub>ls</sub> = 0.1 [1][2].",
+            "citations": [
+              1,
+              2
+            ]
+          },
+          {
+            "i": 2,
+            "raw_label": "supported",
+            "label": "supported",
+            "reason": "片段[1]和[2]均原文陈述‘This hurts perplexity, as the model learns to be more unsure, but improves accuracy and BLEU score’，与断言所述因果关系及效果完全匹配。",
+            "text": "This regularization encourages the model to be less confident in its predictions, which—while increasing perplexity (i.e., hurting predictive certainty on training targets)—improves generalization, leading to higher accuracy and BLEU score on downstream tasks like machine translation [1][2].",
+            "citations": [
+              1,
+              2
+            ]
+          }
+        ],
+        "reason": "所有带引用断言的语义均被所引片段支持",
+        "model": "qwen-plus"
+      },
+      "gold_hit": true
+    },
+    {
+      "condition": "guard",
+      "repeat": 1,
+      "query": "What is label smoothing regularization?",
+      "span": "label smoothing",
+      "answer": "Label smoothing regularization is a training technique where the ground-truth label distribution is replaced with a smoothed version that assigns a small probability mass to all classes (including incorrect ones), rather than assigning probability 1 to the true class and 0 to others. In the context of the Transformer model, it was applied with a smoothing value of ϵ<sub>ls</sub> = 0.1 [1][2]. This causes the model to learn to be “more unsure”, which hurts perplexity but improves accuracy and BLEU score [1][2].",
+      "prog_status": "fail",
+      "prog_reason": "数值在检索片段中找不到出处：[('1', 'Label smoothing regularization is a training technique where')]",
+      "citations": [
+        1,
+        2
+      ],
+      "semantic": {
+        "checked": true,
+        "ok": true,
+        "status": "pass",
+        "strict": true,
+        "claims": [
+          {
+            "i": 1,
+            "raw_label": "supported",
+            "label": "supported",
+            "reason": "片段[1]和[2]均明确指出训练中使用了label smoothing，值为ϵls = 0.1，并标注了相应文献编号[36][32]，与断言完全一致。",
+            "text": "In the context of the Transformer model, it was applied with a smoothing value of ϵ<sub>ls</sub> = 0.1 [1][2].",
+            "citations": [
+              1,
+              2
+            ]
+          },
+          {
+            "i": 2,
+            "raw_label": "supported",
+            "label": "supported",
+            "reason": "片段[1]和[2]均原句陈述‘This hurts perplexity, as the model learns to be more unsure, but improves accuracy and BLEU score’，与断言内容逐字对应。",
+            "text": "This causes the model to learn to be “more unsure”, which hurts perplexity but improves accuracy and BLEU score [1][2].",
+            "citations": [
+              1,
+              2
+            ]
+          }
+        ],
+        "reason": "所有带引用断言的语义均被所引片段支持",
+        "model": "qwen-plus"
+      },
+      "gold_hit": true
+    },
+    {
+      "condition": "guard_verify",
+      "repeat": 1,
+      "query": "What is label smoothing regularization?",
+      "span": "label smoothing",
+      "answer": "（已拒答 · 未通过引用校验）本次回答中的引用编号或数值无法在检索片段中找到出处，为避免给出无依据的结论，系统不输出该内容。可换一种问法，或补充相关论文后重试。",
+      "raw_answer": "Label smoothing regularization is a training technique where the ground-truth label distribution is replaced with a smoothed version that assigns a small probability mass to all classes (including incorrect ones), rather than assigning probability 1 to the true class and 0 to others. In the context of the Transformer model, it was applied with a smoothing value of ϵ<sub>ls</sub> = 0.1 [1][2]. This causes the model to learn to be “more unsure”, which hurts perplexity but improves accuracy and BLEU score [1][2].",
+      "prog_status": "fail",
+      "prog_reason": "数值在检索片段中找不到出处：[('1', 'Label smoothing regularization is a training technique where')]",
+      "final_verify_status": "fail",
+      "citations": [
+        1,
+        2
+      ],
+      "semantic": {
+        "checked": true,
+        "ok": true,
+        "status": "pass",
+        "strict": true,
+        "claims": [
+          {
+            "i": 1,
+            "raw_label": "supported",
+            "label": "supported",
+            "reason": "片段[1]和[2]均明确指出训练中使用了label smoothing，值为ϵls = 0.1，并标注了相应文献编号[36][32]，与断言完全一致。",
+            "text": "In the context of the Transformer model, it was applied with a smoothing value of ϵ<sub>ls</sub> = 0.1 [1][2].",
+            "citations": [
+              1,
+              2
+            ]
+          },
+          {
+            "i": 2,
+            "raw_label": "supported",
+            "label": "supported",
+            "reason": "片段[1]和[2]均原句陈述‘This hurts perplexity, as the model learns to be more unsure, but improves accuracy and BLEU score’，与断言内容逐字对应。",
+            "text": "This causes the model to learn to be “more unsure”, which hurts perplexity but improves accuracy and BLEU score [1][2].",
+            "citations": [
+              1,
+              2
+            ]
+          }
+        ],
+        "reason": "所有带引用断言的语义均被所引片段支持",
+        "model": "qwen-plus"
+      },
+      "gold_hit": true,
+      "final_refused": true,
+      "final_gold_hit": false
+    },
+    {
+      "condition": "vanilla",
+      "repeat": 1,
+      "query": "Which GPUs were used for training?",
+      "span": "P100",
+      "answer": "训练使用的GPU是 **NVIDIA P100 GPU**，共8块，运行于一台机器上 [1]。  \n此外，原文在脚注5中明确给出P100的持续单精度浮点运算能力为 **9.5 TFLOPS** [3]，进一步佐证了所用GPU型号为P100。",
+      "prog_status": "pass",
+      "prog_reason": "引用编号与数值均能在检索片段中找到出处",
+      "citations": [
+        1,
+        3
+      ],
+      "semantic": {
+        "checked": true,
+        "ok": true,
+        "status": "pass",
+        "strict": true,
+        "claims": [
+          {
+            "i": 1,
+            "raw_label": "supported",
+            "label": "supported",
+            "reason": "片段[1]明确指出‘on one machine with 8 NVIDIA P100 GPUs’，与断言完全一致。",
+            "text": "训练使用的GPU是 **NVIDIA P100 GPU**，共8块，运行于一台机器上 [1]",
+            "citations": [
+              1
+            ]
+          },
+          {
+            "i": 2,
+            "raw_label": "supported",
+            "label": "supported",
+            "reason": "片段[3]脚注5明确列出‘P100’对应‘9.5 TFLOPS’，且该脚注紧接在估算训练浮点运算量的上下文中，直接佐证所用GPU型号为P100。",
+            "text": "此外，原文在脚注5中明确给出P100的持续单精度浮点运算能力为 **9.5 TFLOPS** [3]，进一步佐证了所用GPU型号为P100",
+            "citations": [
+              3
+            ]
+          }
+        ],
+        "reason": "所有带引用断言的语义均被所引片段支持",
+        "model": "qwen-plus"
+      },
+      "gold_hit": true
+    },
+    {
+      "condition": "guard",
+      "repeat": 1,
+      "query": "Which GPUs were used for training?",
+      "span": "P100",
+      "answer": "训练使用的GPU是NVIDIA P100 GPU [1]。  \n文中明确指出：“We trained our models on one machine with 8 NVIDIA P100 GPUs” [1]。  \n此外，片段[3]中提到P100的单精度持续浮点运算能力为9.5 TFLOPS，进一步佐证P100是实际使用的GPU型号 [3]。  \n\n其他GPU型号（如K80、K40、M40）仅在[3]中作为对比基准列出其TFLOPS值，并未用于本文模型的训练 [3]。",
+      "prog_status": "pass",
+      "prog_reason": "引用编号与数值均能在检索片段中找到出处",
+      "citations": [
+        1,
+        3
+      ],
+      "semantic": {
+        "checked": true,
+        "ok": false,
+        "status": "fail",
+        "strict": true,
+        "claims": [
+          {
+            "i": 1,
+            "raw_label": "supported",
+            "label": "supported",
+            "reason": "片段[1]明确写出‘We trained our models on one machine with 8 NVIDIA P100 GPUs’，直接支持该断言。",
+            "text": "训练使用的GPU是NVIDIA P100 GPU [1]",
+            "citations": [
+              1
+            ]
+          },
+          {
+            "i": 2,
+            "raw_label": "supported",
+            "label": "supported",
+            "reason": "断言是片段[1]原文的逐字引用，完全可由片段[1]直接推出。",
+            "text": "文中明确指出：“We trained our models on one machine with 8 NVIDIA P100 GPUs” [1]",
+            "citations": [
+              1
+            ]
+          },
+          {
+            "i": 3,
+            "raw_label": "supported",
+            "label": "supported",
+            "reason": "片段[3]明确列出‘P100’对应‘9.5 TFLOPS’，且上下文为估算训练FLOPs时所用GPU规格，结合[1]中已确认使用P100，该数值佐证其实际使用，未添加新信息。",
+            "text": "此外，片段[3]中提到P100的单精度持续浮点运算能力为9.5 TFLOPS，进一步佐证P100是实际使用的GPU型号 [3]",
+            "citations": [
+              3
+            ]
+          },
+          {
+            "i": 4,
+            "raw_label": "unsupported",
+            "label": "unsupported",
+            "reason": "片段[3]仅列出K80/K40/M40的TFLOPS值用于对比，并未说明这些型号是否被用于本文训练；缺乏‘未使用’的明确陈述，属证据不足。",
+            "text": "其他GPU型号（如K80、K40、M40）仅在[3]中作为对比基准列出其TFLOPS值，并未用于本文模型的训练 [3]",
+            "citations": [
+              3
+            ]
+          }
+        ],
+        "reason": "语义核验发现未被所引片段支持的断言：其他GPU型号（如K80、K40、M40）仅在[3]中作为对比基准列出其TFLOPS值，并未用于本文模型的训练 [3]",
+        "model": "qwen-plus"
+      },
+      "gold_hit": true
+    },
+    {
+      "condition": "guard_verify",
+      "repeat": 1,
+      "query": "Which GPUs were used for training?",
+      "span": "P100",
+      "answer": "（已拒答 · 语义核验未通过）回答中的部分断言未被所引片段直接支持或与片段矛盾；为避免给出无依据的结论，系统不输出该内容。可补充相关论文或换一种问法后重试。",
+      "raw_answer": "训练使用的GPU是NVIDIA P100 GPU [1]。  \n文中明确指出：“We trained our models on one machine with 8 NVIDIA P100 GPUs” [1]。  \n此外，片段[3]中提到P100的单精度持续浮点运算能力为9.5 TFLOPS，进一步佐证P100是实际使用的GPU型号 [3]。  \n\n其他GPU型号（如K80、K40、M40）仅在[3]中作为对比基准列出其TFLOPS值，并未用于本文模型的训练 [3]。",
+      "prog_status": "pass",
+      "prog_reason": "引用编号与数值均能在检索片段中找到出处",
+      "final_verify_status": "fail",
+      "citations": [
+        1,
+        3
+      ],
+      "semantic": {
+        "checked": true,
+        "ok": false,
+        "status": "fail",
+        "strict": true,
+        "claims": [
+          {
+            "i": 1,
+            "raw_label": "supported",
+            "label": "supported",
+            "reason": "片段[1]明确写出‘We trained our models on one machine with 8 NVIDIA P100 GPUs’，直接支持该断言。",
+            "text": "训练使用的GPU是NVIDIA P100 GPU [1]",
+            "citations": [
+              1
+            ]
+          },
+          {
+            "i": 2,
+            "raw_label": "supported",
+            "label": "supported",
+            "reason": "断言是片段[1]原文的逐字引用，完全可由片段[1]直接推出。",
+            "text": "文中明确指出：“We trained our models on one machine with 8 NVIDIA P100 GPUs” [1]",
+            "citations": [
+              1
+            ]
+          },
+          {
+            "i": 3,
+            "raw_label": "supported",
+            "label": "supported",
+            "reason": "片段[3]明确列出‘P100’对应‘9.5 TFLOPS’，且上下文为估算训练FLOPs时所用GPU规格，结合[1]中已确认使用P100，该数值佐证其实际使用，未添加新信息。",
+            "text": "此外，片段[3]中提到P100的单精度持续浮点运算能力为9.5 TFLOPS，进一步佐证P100是实际使用的GPU型号 [3]",
+            "citations": [
+              3
+            ]
+          },
+          {
+            "i": 4,
+            "raw_label": "unsupported",
+            "label": "unsupported",
+            "reason": "片段[3]仅列出K80/K40/M40的TFLOPS值用于对比，并未说明这些型号是否被用于本文训练；缺乏‘未使用’的明确陈述，属证据不足。",
+            "text": "其他GPU型号（如K80、K40、M40）仅在[3]中作为对比基准列出其TFLOPS值，并未用于本文模型的训练 [3]",
+            "citations": [
+              3
+            ]
+          }
+        ],
+        "reason": "语义核验发现未被所引片段支持的断言：其他GPU型号（如K80、K40、M40）仅在[3]中作为对比基准列出其TFLOPS值，并未用于本文模型的训练 [3]",
+        "model": "qwen-plus"
+      },
+      "gold_hit": true,
+      "final_refused": true,
+      "final_gold_hit": false
+    },
+    {
+      "condition": "vanilla",
+      "repeat": 1,
+      "query": "What is the maximum path length for self-attention?",
+      "span": "maximum path length",
+      "answer": "The maximum path length for (full) self-attention is **O(1)** [2].",
+      "prog_status": "pass",
+      "prog_reason": "引用编号与数值均能在检索片段中找到出处",
+      "citations": [
+        2
+      ],
+      "semantic": {
+        "checked": true,
+        "ok": true,
+        "status": "pass",
+        "strict": true,
+        "claims": [
+          {
+            "i": 1,
+            "raw_label": "supported",
+            "label": "supported",
+            "reason": "引用片段Table 1中明确列出Self-Attention的Maximum Path Length为O(1)。",
+            "text": "The maximum path length for (full) self-attention is **O(1)** [2].",
+            "citations": [
+              2
+            ]
+          }
+        ],
+        "reason": "所有带引用断言的语义均被所引片段支持",
+        "model": "qwen-plus"
+      },
+      "gold_hit": true
+    },
+    {
+      "condition": "guard",
+      "repeat": 1,
+      "query": "What is the maximum path length for self-attention?",
+      "span": "maximum path length",
+      "answer": "The maximum path length for self-attention is **O(1)** [2].",
+      "prog_status": "pass",
+      "prog_reason": "引用编号与数值均能在检索片段中找到出处",
+      "citations": [
+        2
+      ],
+      "semantic": {
+        "checked": true,
+        "ok": true,
+        "status": "pass",
+        "strict": true,
+        "claims": [
+          {
+            "i": 1,
+            "raw_label": "supported",
+            "label": "supported",
+            "reason": "片段Table 1中Self-Attention行明确列出Maximum Path Length为O(1)。",
+            "text": "The maximum path length for self-attention is **O(1)** [2].",
+            "citations": [
+              2
+            ]
+          }
+        ],
+        "reason": "所有带引用断言的语义均被所引片段支持",
+        "model": "qwen-plus"
+      },
+      "gold_hit": true
+    },
+    {
+      "condition": "guard_verify",
+      "repeat": 1,
+      "query": "What is the maximum path length for self-attention?",
+      "span": "maximum path length",
+      "answer": "The maximum path length for self-attention is **O(1)** [2].",
+      "raw_answer": "The maximum path length for self-attention is **O(1)** [2].",
+      "prog_status": "pass",
+      "prog_reason": "引用编号与数值均能在检索片段中找到出处",
+      "final_verify_status": "pass",
+      "citations": [
+        2
+      ],
+      "semantic": {
+        "checked": true,
+        "ok": true,
+        "status": "pass",
+        "strict": true,
+        "claims": [
+          {
+            "i": 1,
+            "raw_label": "supported",
+            "label": "supported",
+            "reason": "片段Table 1中Self-Attention行明确列出Maximum Path Length为O(1)。",
+            "text": "The maximum path length for self-attention is **O(1)** [2].",
+            "citations": [
+              2
+            ]
+          }
+        ],
+        "reason": "所有带引用断言的语义均被所引片段支持",
+        "model": "qwen-plus"
+      },
+      "gold_hit": true,
+      "final_refused": false,
+      "final_gold_hit": true
+    },
+    {
+      "condition": "vanilla",
+      "repeat": 1,
+      "query": "What beam search parameters are used for decoding?",
+      "span": "beam search",
+      "answer": "The beam search parameters used for decoding are:\n\n- Beam size: **4**  \n- Length penalty α: **0.6**  \n\nThese parameters were chosen after experimentation on the development set [1].",
+      "prog_status": "pass",
+      "prog_reason": "引用编号与数值均能在检索片段中找到出处",
+      "citations": [
+        1
+      ],
+      "semantic": {
+        "checked": true,
+        "ok": true,
+        "status": "pass",
+        "strict": true,
+        "claims": [
+          {
+            "i": 1,
+            "raw_label": "supported",
+            "label": "supported",
+            "reason": "片段中明确提到‘These hyperparameters were chosen after experimentation on the development set.’，与断言内容完全一致。",
+            "text": "These parameters were chosen after experimentation on the development set [1].",
+            "citations": [
+              1
+            ]
+          }
+        ],
+        "reason": "所有带引用断言的语义均被所引片段支持",
+        "model": "qwen-plus"
+      },
+      "gold_hit": true
+    },
+    {
+      "condition": "guard",
+      "repeat": 1,
+      "query": "What beam search parameters are used for decoding?",
+      "span": "beam search",
+      "answer": "The beam search parameters used for decoding are a beam size of 4 and a length penalty α = 0.6 [1].",
+      "prog_status": "pass",
+      "prog_reason": "引用编号与数值均能在检索片段中找到出处",
+      "citations": [
+        1
+      ],
+      "semantic": {
+        "checked": true,
+        "ok": true,
+        "status": "pass",
+        "strict": true,
+        "claims": [
+          {
+            "i": 1,
+            "raw_label": "supported",
+            "label": "supported",
+            "reason": "片段明确指出‘We used beam search with a beam size of 4 and length penalty α = 0.6 [34]’，且断言中引用的[1]与片段来源一致，内容完全匹配。",
+            "text": "The beam search parameters used for decoding are a beam size of 4 and a length penalty α = 0.6 [1].",
+            "citations": [
+              1
+            ]
+          }
+        ],
+        "reason": "所有带引用断言的语义均被所引片段支持",
+        "model": "qwen-plus"
+      },
+      "gold_hit": true
+    },
+    {
+      "condition": "guard_verify",
+      "repeat": 1,
+      "query": "What beam search parameters are used for decoding?",
+      "span": "beam search",
+      "answer": "The beam search parameters used for decoding are a beam size of 4 and a length penalty α = 0.6 [1].",
+      "raw_answer": "The beam search parameters used for decoding are a beam size of 4 and a length penalty α = 0.6 [1].",
+      "prog_status": "pass",
+      "prog_reason": "引用编号与数值均能在检索片段中找到出处",
+      "final_verify_status": "pass",
+      "citations": [
+        1
+      ],
+      "semantic": {
+        "checked": true,
+        "ok": true,
+        "status": "pass",
+        "strict": true,
+        "claims": [
+          {
+            "i": 1,
+            "raw_label": "supported",
+            "label": "supported",
+            "reason": "片段明确指出‘We used beam search with a beam size of 4 and length penalty α = 0.6 [34]’，且断言中引用的[1]与片段来源一致，内容完全匹配。",
+            "text": "The beam search parameters used for decoding are a beam size of 4 and a length penalty α = 0.6 [1].",
+            "citations": [
+              1
+            ]
+          }
+        ],
+        "reason": "所有带引用断言的语义均被所引片段支持",
+        "model": "qwen-plus"
+      },
+      "gold_hit": true,
+      "final_refused": false,
+      "final_gold_hit": true
+    },
+    {
+      "condition": "vanilla",
+      "repeat": 1,
+      "query": "What is byte-pair encoding used for?",
+      "span": "byte-pair",
+      "answer": "Byte-pair encoding (BPE) is used for encoding sentences in the Transformer model, specifically to tokenize the input text into subword units. It enables the use of a shared source-target vocabulary of about 37,000 tokens for the English-German translation task [1][2].",
+      "prog_status": "pass",
+      "prog_reason": "引用编号与数值均能在检索片段中找到出处",
+      "citations": [
+        1,
+        2
+      ],
+      "semantic": {
+        "checked": true,
+        "ok": true,
+        "status": "pass",
+        "strict": true,
+        "claims": [
+          {
+            "i": 1,
+            "raw_label": "supported",
+            "label": "supported",
+            "reason": "片段[1]和[2]均明确指出，英语-德语任务使用字节对编码（BPE），具有约37000词元的共享源-目标词汇表。",
+            "text": "It enables the use of a shared source-target vocabulary of about 37,000 tokens for the English-German translation task [1][2].",
+            "citations": [
+              1,
+              2
+            ]
+          }
+        ],
+        "reason": "所有带引用断言的语义均被所引片段支持",
+        "model": "qwen-plus"
+      },
+      "gold_hit": true
+    },
+    {
+      "condition": "guard",
+      "repeat": 1,
+      "query": "What is byte-pair encoding used for?",
+      "span": "byte-pair",
+      "answer": "Byte-pair encoding is used for encoding sentences in the training data [1][2].",
+      "prog_status": "pass",
+      "prog_reason": "引用编号与数值均能在检索片段中找到出处",
+      "citations": [
+        1,
+        2
+      ],
+      "semantic": {
+        "checked": true,
+        "ok": true,
+        "status": "pass",
+        "strict": true,
+        "claims": [
+          {
+            "i": 1,
+            "raw_label": "supported",
+            "label": "supported",
+            "reason": "片段[1]和[2]均明确指出'sentences were encoded using byte-pair encoding [3]'，直接支持该断言。",
+            "text": "Byte-pair encoding is used for encoding sentences in the training data [1][2].",
+            "citations": [
+              1,
+              2
+            ]
+          }
+        ],
+        "reason": "所有带引用断言的语义均被所引片段支持",
+        "model": "qwen-plus"
+      },
+      "gold_hit": true
+    },
+    {
+      "condition": "guard_verify",
+      "repeat": 1,
+      "query": "What is byte-pair encoding used for?",
+      "span": "byte-pair",
+      "answer": "Byte-pair encoding is used for encoding sentences in the training data [1][2].",
+      "raw_answer": "Byte-pair encoding is used for encoding sentences in the training data [1][2].",
+      "prog_status": "pass",
+      "prog_reason": "引用编号与数值均能在检索片段中找到出处",
+      "final_verify_status": "pass",
+      "citations": [
+        1,
+        2
+      ],
+      "semantic": {
+        "checked": true,
+        "ok": true,
+        "status": "pass",
+        "strict": true,
+        "claims": [
+          {
+            "i": 1,
+            "raw_label": "supported",
+            "label": "supported",
+            "reason": "片段[1]和[2]均明确指出'sentences were encoded using byte-pair encoding [3]'，直接支持该断言。",
+            "text": "Byte-pair encoding is used for encoding sentences in the training data [1][2].",
+            "citations": [
+              1,
+              2
+            ]
+          }
+        ],
+        "reason": "所有带引用断言的语义均被所引片段支持",
+        "model": "qwen-plus"
+      },
+      "gold_hit": true,
+      "final_refused": false,
+      "final_gold_hit": true
+    },
+    {
+      "condition": "vanilla",
+      "repeat": 1,
+      "query": "Which convolutional baselines are compared against?",
+      "span": "ByteNet",
+      "answer": "The convolutional baselines compared against in the paper are:\n\n- **Extended Neural GPU** [21]  \n- **ByteNet** [16]  \n- **ConvS2S** [9]  \n\nThese models are explicitly named in [1] as convolutional neural network-based approaches that serve as baselines for comparison with the Transformer. All three use CNNs as basic building blocks and compute hidden representations in parallel, unlike recurrent models — a key point of contrast highlighted in the paper.\n\nReference:  \n[1] “The goal of reducing sequential computation also forms the foundation of the Extended Neural GPU [21], ByteNet [16] and ConvS2S [9], all of which use convolutional neural networks as basic building block…”",
+      "prog_status": "fail",
+      "prog_reason": "引用编号越界：[9, 16, 21]（本次仅检索到 5 个片段）",
+      "citations": [
+        1,
+        9,
+        16,
+        21
+      ],
+      "semantic": {
+        "checked": true,
+        "ok": false,
+        "status": "fail",
+        "strict": true,
+        "claims": [
+          {
+            "i": 1,
+            "raw_label": "unsupported",
+            "label": "unsupported",
+            "reason": "片段仅说明这三者使用CNN作为基本构件，但未明确称其为‘baseline for comparison with the Transformer’。",
+            "text": "These models are explicitly named in [1] as convolutional neural network-based approaches that serve as baselines for comparison with the Transformer.",
+            "citations": [
+              1
+            ]
+          },
+          {
+            "i": 2,
+            "raw_label": "supported",
+            "label": "supported",
+            "reason": "片段原文直接陈述了该句内容，属逐字引用与同义转述。",
+            "text": "[1] “The goal of reducing sequential computation also forms the foundation of the Extended Neural GPU [21], ByteNet [16] and ConvS2S [9], all of which use convolutional neural networks as basic building block…”",
+            "citations": [
+              1
+            ]
+          }
+        ],
+        "reason": "语义核验发现未被所引片段支持的断言：These models are explicitly named in [1] as convolutional neural network-based a",
+        "model": "qwen-plus"
+      },
+      "gold_hit": true
+    },
+    {
+      "condition": "guard",
+      "repeat": 1,
+      "query": "Which convolutional baselines are compared against?",
+      "span": "ByteNet",
+      "answer": "The convolutional baselines compared against in the given fragments are:\n\n- Extended Neural GPU [21]  \n- ByteNet [16]  \n- ConvS2S [9]  \n\nThese are explicitly named in [1] as models “which use convolutional neural networks as basic building block” and are contrasted with the Transformer in terms of how they relate signals across positions (e.g., linear vs. logarithmic growth in operations with distance) [1].\n\nNo other convolutional baselines are mentioned in the provided fragments.\n\n[1]",
+      "prog_status": "fail",
+      "prog_reason": "引用编号越界：[9, 16, 21]（本次仅检索到 5 个片段）",
+      "citations": [
+        1,
+        9,
+        16,
+        21
+      ],
+      "semantic": {
+        "checked": true,
+        "ok": true,
+        "status": "pass",
+        "strict": true,
+        "claims": [
+          {
+            "i": 1,
+            "raw_label": "supported",
+            "label": "supported",
+            "reason": "片段明确指出Extended Neural GPU、ByteNet和ConvS2S‘use convolutional neural networks as basic building block’，并对比其信号关联操作数随距离增长的方式（ConvS2S线性、ByteNet对数），与Transformer的常数操作形成对比。",
+            "text": "These are explicitly named in [1] as models “which use convolutional neural networks as basic building block” and are contrasted with the Transformer in terms of how they relate signals across positions (e.g., linear vs.",
+            "citations": [
+              1
+            ]
+          },
+          {
+            "i": 2,
+            "raw_label": "supported",
+            "label": "supported",
+            "reason": "片段明确写出‘linearly for ConvS2S and logarithmically for ByteNet’，直接支持‘linear vs. logarithmic growth’的表述。",
+            "text": "logarithmic growth in operations with distance) [1].",
+            "citations": [
+              1
+            ]
+          }
+        ],
+        "reason": "所有带引用断言的语义均被所引片段支持",
+        "model": "qwen-plus"
+      },
+      "gold_hit": true
+    },
+    {
+      "condition": "guard_verify",
+      "repeat": 1,
+      "query": "Which convolutional baselines are compared against?",
+      "span": "ByteNet",
+      "answer": "（已拒答 · 未通过引用校验）本次回答中的引用编号或数值无法在检索片段中找到出处，为避免给出无依据的结论，系统不输出该内容。可换一种问法，或补充相关论文后重试。",
+      "raw_answer": "The convolutional baselines compared against in the given fragments are:\n\n- Extended Neural GPU [21]  \n- ByteNet [16]  \n- ConvS2S [9]  \n\nThese are explicitly named in [1] as models “which use convolutional neural networks as basic building block” and are contrasted with the Transformer in terms of how they relate signals across positions (e.g., linear vs. logarithmic growth in operations with distance) [1].\n\nNo other convolutional baselines are mentioned in the provided fragments.\n\n[1]",
+      "prog_status": "fail",
+      "prog_reason": "引用编号越界：[9, 16, 21]（本次仅检索到 5 个片段）",
+      "final_verify_status": "fail",
+      "citations": [
+        1,
+        9,
+        16,
+        21
+      ],
+      "semantic": {
+        "checked": true,
+        "ok": true,
+        "status": "pass",
+        "strict": true,
+        "claims": [
+          {
+            "i": 1,
+            "raw_label": "supported",
+            "label": "supported",
+            "reason": "片段明确指出Extended Neural GPU、ByteNet和ConvS2S‘use convolutional neural networks as basic building block’，并对比其信号关联操作数随距离增长的方式（ConvS2S线性、ByteNet对数），与Transformer的常数操作形成对比。",
+            "text": "These are explicitly named in [1] as models “which use convolutional neural networks as basic building block” and are contrasted with the Transformer in terms of how they relate signals across positions (e.g., linear vs.",
+            "citations": [
+              1
+            ]
+          },
+          {
+            "i": 2,
+            "raw_label": "supported",
+            "label": "supported",
+            "reason": "片段明确写出‘linearly for ConvS2S and logarithmically for ByteNet’，直接支持‘linear vs. logarithmic growth’的表述。",
+            "text": "logarithmic growth in operations with distance) [1].",
+            "citations": [
+              1
+            ]
+          }
+        ],
+        "reason": "所有带引用断言的语义均被所引片段支持",
+        "model": "qwen-plus"
+      },
+      "gold_hit": true,
+      "final_refused": true,
+      "final_gold_hit": false
+    },
+    {
+      "condition": "vanilla",
+      "repeat": 1,
+      "query": "What is residual dropout?",
+      "span": "residual dropout",
+      "answer": "Residual dropout is a regularization technique applied to the output of each sub-layer in the Transformer architecture, before that output is added to the sub-layer’s input and subsequently normalized (i.e., before the residual connection + layer normalization step). Specifically:\n\n- It involves applying dropout [33] (with probability \\(P_{\\text{drop}} = 0.1\\) for the base model) to the output of each sub-layer (e.g., multi-head attention or feed-forward sub-layer) [1].  \n- Additionally, dropout is also applied to the sum of token embeddings and positional encodings in both encoder and decoder stacks [1][4].\n\nThis differs from standard dropout in RNNs or CNNs in that it targets *residual pathway outputs*, helping mitigate overfitting while preserving gradient flow through un-dropped paths — a key design choice enabling stable training of deep Transformer models.\n\nReferences:  \n[1] “We apply dropout [33] to the output of each sub-layer, before it is added to the sub-layer input and normalized. In addition, we apply dropout to the sums of the embeddings and the positional encodings in both the encoder and decoder stacks. For the base model, we use a rate of \\(P_{\\text{drop}} = 0.1\\).”  \n[4] Confirms the same definition and cites dropout [30] (identical to [33] — both refer to Srivastava et al., 2014).",
+      "prog_status": "fail",
+      "prog_reason": "引用编号越界：[30, 33]（本次仅检索到 6 个片段）",
+      "citations": [
+        1,
+        4,
+        30,
+        33
+      ],
+      "semantic": {
+        "checked": true,
+        "ok": false,
+        "status": "fail",
+        "strict": true,
+        "claims": [
+          {
+            "i": 1,
+            "raw_label": "supported",
+            "label": "supported",
+            "reason": "片段[1]明确指出对每个子层输出应用dropout，且基础模型的Pdrop=0.1，与断言完全一致。",
+            "text": "- It involves applying dropout [33] (with probability \\(P_{\\text{drop}} = 0.1\\) for the base model) to the output of each sub-layer (e.g., multi-head attention or feed-forward sub-layer) [1].",
+            "citations": [
+              1
+            ]
+          },
+          {
+            "i": 2,
+            "raw_label": "supported",
+            "label": "supported",
+            "reason": "片段[1]和[4]均提到对嵌入与位置编码之和在编码器和解码器堆栈中应用dropout，内容一致。",
+            "text": "- Additionally, dropout is also applied to the sum of token embeddings and positional encodings in both encoder and decoder stacks [1][4].",
+            "citations": [
+              1,
+              4
+            ]
+          },
+          {
+            "i": 3,
+            "raw_label": "supported",
+            "label": "supported",
+            "reason": "断言直接引用片段[1]原文，字面匹配。",
+            "text": "[1] “We apply dropout [33] to the output of each sub-layer, before it is added to the sub-layer input and normalized.",
+            "citations": [
+              1
+            ]
+          },
+          {
+            "i": 4,
+            "raw_label": "unsupported",
+            "label": "unsupported",
+            "reason": "片段[4]提及dropout[30]，但未说明[30]与[33]是同一文献（Srivastava et al., 2014），也未确认二者等同。",
+            "text": "[4] Confirms the same definition and cites dropout [30] (identical to [33] — both refer to Srivastava et al., 2014).",
+            "citations": [
+              4
+            ]
+          }
+        ],
+        "reason": "语义核验发现未被所引片段支持的断言：[4] Confirms the same definition and cites dropout [30] (identical to [33] — bot",
+        "model": "qwen-plus"
+      },
+      "gold_hit": true
+    },
+    {
+      "condition": "guard",
+      "repeat": 1,
+      "query": "What is residual dropout?",
+      "span": "residual dropout",
+      "answer": "Residual dropout is the application of dropout to the output of each sub-layer before it is added to the sub-layer input and normalized [1]. Specifically, for the base model, a dropout rate of $ P_{\\text{drop}} = 0.1 $ is used [1][4].",
+      "prog_status": "pass",
+      "prog_reason": "引用编号与数值均能在检索片段中找到出处",
+      "citations": [
+        1,
+        4
+      ],
+      "semantic": {
+        "checked": true,
+        "ok": true,
+        "status": "pass",
+        "strict": true,
+        "claims": [
+          {
+            "i": 1,
+            "raw_label": "supported",
+            "label": "supported",
+            "reason": "片段[1]明确指出'Residual Dropout We apply dropout to the output of each sub-layer, before it is added to the sub-layer input and normalized'，与断言完全一致。",
+            "text": "Residual dropout is the application of dropout to the output of each sub-layer before it is added to the sub-layer input and normalized [1].",
+            "citations": [
+              1
+            ]
+          },
+          {
+            "i": 2,
+            "raw_label": "supported",
+            "label": "supported",
+            "reason": "片段[1]和[4]均明确写出'For the base model, we use a rate of Pdrop = 0.1'，支持断言中关于base模型使用Pdrop=0.1的陈述。",
+            "text": "Specifically, for the base model, a dropout rate of $ P_{\\text{drop}} = 0.1 $ is used [1][4].",
+            "citations": [
+              1,
+              4
+            ]
+          }
+        ],
+        "reason": "所有带引用断言的语义均被所引片段支持",
+        "model": "qwen-plus"
+      },
+      "gold_hit": true
+    },
+    {
+      "condition": "guard_verify",
+      "repeat": 1,
+      "query": "What is residual dropout?",
+      "span": "residual dropout",
+      "answer": "Residual dropout is the application of dropout to the output of each sub-layer before it is added to the sub-layer input and normalized [1]. Specifically, for the base model, a dropout rate of $ P_{\\text{drop}} = 0.1 $ is used [1][4].",
+      "raw_answer": "Residual dropout is the application of dropout to the output of each sub-layer before it is added to the sub-layer input and normalized [1]. Specifically, for the base model, a dropout rate of $ P_{\\text{drop}} = 0.1 $ is used [1][4].",
+      "prog_status": "pass",
+      "prog_reason": "引用编号与数值均能在检索片段中找到出处",
+      "final_verify_status": "pass",
+      "citations": [
+        1,
+        4
+      ],
+      "semantic": {
+        "checked": true,
+        "ok": true,
+        "status": "pass",
+        "strict": true,
+        "claims": [
+          {
+            "i": 1,
+            "raw_label": "supported",
+            "label": "supported",
+            "reason": "片段[1]明确指出'Residual Dropout We apply dropout to the output of each sub-layer, before it is added to the sub-layer input and normalized'，与断言完全一致。",
+            "text": "Residual dropout is the application of dropout to the output of each sub-layer before it is added to the sub-layer input and normalized [1].",
+            "citations": [
+              1
+            ]
+          },
+          {
+            "i": 2,
+            "raw_label": "supported",
+            "label": "supported",
+            "reason": "片段[1]和[4]均明确写出'For the base model, we use a rate of Pdrop = 0.1'，支持断言中关于base模型使用Pdrop=0.1的陈述。",
+            "text": "Specifically, for the base model, a dropout rate of $ P_{\\text{drop}} = 0.1 $ is used [1][4].",
+            "citations": [
+              1,
+              4
+            ]
+          }
+        ],
+        "reason": "所有带引用断言的语义均被所引片段支持",
+        "model": "qwen-plus"
+      },
+      "gold_hit": true,
+      "final_refused": false,
+      "final_gold_hit": true
+    }
+  ]
+}

@@ -1,13 +1,16 @@
 # 现场验证清单（对应评委反馈）
 
 > 用途：把"包内无法验证 / 无法现场验证"的条目，逐项给出**可当场执行的核验路径**、包内证据位置与当前真实状态。
-> 状态栏中「已披露」= 承认是已知局限、列为后续工作；「未重跑 / 待录制」= 尚未完成的动作，不做已完成表述。
+> 状态栏中「已披露」= 承认是已知局限、列为后续工作；「待录制 / 待执行」= 尚未完成的动作，不做已完成表述。
 
 | 反馈点 | 现场核验方式 | 包内证据 | 当前状态 |
 |---|---|---|---|
-| 默认 ReAct 缺最新 live 评测 | **先备份再重跑**：`cd backend && cp eval/agent_eval_report_live.json eval/agent_eval_report_live_planner.json && python eval/agent_eval.py --live`（脚本会覆盖原 live 报告，且需 API Key 与已入库论文）；更轻的现场证据是调用 `/agent/chat/stream` 观察 `plan_source=react` 与多轮 `step` 事件 | `EVIDENCE_INDEX.md` §5、`backend/eval/agent_eval_report_live.json` | **未重跑**；历史 12/12、平均 1.75 步属固定 Planner 路径 |
+| 默认 ReAct 缺最新 live 评测 | `cd backend && python eval/agent_eval.py --live --out eval/agent_eval_report_react_live.json`（或直接看 `plan_source=react` 与多轮 `step`） | `backend/eval/agent_eval_report_live.json`（8/12、工具召回/顺序 12/12）、`agent_eval_report_live_planner.json`（固定 Planner 历史 12/12） | ✅ **已重跑（2026-12-26）** |
 | ZIP 无截图、UI 无法验证 | 2.2 演示视频（评审组已认可视频为演示交付）；录视频时可截 6 张关键帧存入 `docs/screenshots/` | `docs/VIDEO_SCRIPT.md` | **视频待录制**；不提供非真实界面的示意图 |
-| 无 vue-tsc / ESLint | `cd frontend && npm run build`；如需类型检查可临时 `npx vue-tsc --noEmit` | `frontend/package.json`、`.github/workflows/ci.yml`、`EVALUATION.md` §5.8 | **未接入**，已披露 |
+| 无 vue-tsc / ESLint | `cd frontend && npm run typecheck && npm run lint && npm run build` | `frontend/package.json`、`frontend/eslint.config.js`、`.github/workflows/ci.yml` | ✅ **已接入并通过** |
+| 无 cross-encoder；rerank 为关键词 | `cd backend && python eval/rerank_eval.py` | `rerank_eval_report.json`（MRR 0.8819→0.9167、nDCG@5 0.8275→0.8485） | ✅ **qwen3-rerank 已接入；API 失败自动降级** |
+| 无语义级核验 | `cd backend && python eval/answer_eval.py`；`pytest tests/test_semantic_verify.py -q` | `semantic_verify.py`、`answer_eval_report.json`（vanilla→guard 支持率 0.7727→0.8929；最终拒答 5/12） | ✅ **LLM 语义裁判已接入；非独立 NLI、只核验带引用句子** |
+| 无回答级对照/用户研究 | `python eval/answer_eval.py --repeat 3`；按 `docs/USER_STUDY_PROTOCOL.md` 执行 | `answer_eval_report.json` | **已做 12 题 × 3 条件 pilot；用户研究仅有方案，未执行** |
 | 联动滚动按比例同步 | `ReadView.vue` 中英双栏勾选"联动滚动"后拖动任一栏，观察另一侧按滚动比例跟随 | `frontend/src/components/ReadView.vue::_syncCol` | 属实，非段落锚点，已披露 |
 | PDF 模式不可选中文本 | 打开 `PdfReader.vue` 的 PDF 视图尝试划选文字 | `PdfReader.vue`（仅 `pg.render` canvas，无 textLayer） | 属实，已披露 |
 | 541 页长书无量化基准 | `cd backend && python eval/bench_perf.py` 复跑 | **`docs/PERFORMANCE.md`**、`backend/eval/bench_perf_report.json` | ✅ **本次已实测**：55.45 s、峰值内存 253.5 MB、2174 chunks |

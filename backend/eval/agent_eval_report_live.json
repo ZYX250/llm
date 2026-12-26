@@ -1,12 +1,15 @@
 {
   "mode": "live",
   "n_tasks": 12,
-  "n_success": 12,
-  "task_success_rate": 1.0,
+  "n_success": 8,
+  "task_success_rate": 0.6667,
   "multi_step_tasks": 2,
-  "multi_step_success_rate": 1.0,
-  "avg_planned_steps": 1.75,
-  "note": "线上：跑 AgentStateMachine（PlannerAgent→ExecutorAgent→WriterAgent→CriticAgent）；要求工具召回/顺序、Critic 非 fail、答案非空；avg_planned_steps 取初始计划步数。",
+  "multi_step_success_rate": 0.5,
+  "avg_planned_steps": 1.25,
+  "plan_sources": {
+    "react": 12
+  },
+  "note": "线上：走默认 Agent 路径（有 API Key 时 ReAct Function Calling 多轮 tool_calls，失败自动回退固定 Planner→Executor→Writer→Critic）；要求工具召回/顺序、Critic 非 fail、答案非空；plan_source 字段区分 react / llm / fallback。",
   "rows": [
     {
       "query": "对比 BERT 与 Transformer 的继承关系",
@@ -21,15 +24,18 @@
       "tool_recall": true,
       "order_ok": true,
       "params_ok": true,
-      "critic_status": "pass",
+      "critic_status": "fail",
+      "critic_issues": [],
+      "verify_status": "fail",
+      "semantic_status": "fail",
       "error": "",
-      "plan_source": "llm",
+      "plan_source": "react",
       "plan_step_count": 2,
       "initial_tools": [
         "rag_qa",
         "graph_review"
       ],
-      "success": true
+      "success": false
     },
     {
       "query": "帮我写一篇领域综述",
@@ -37,23 +43,27 @@
         "graph_review"
       ],
       "planned_tools": [
-        "arxiv_search",
-        "graph_review",
-        "writing_copilot"
+        "graph_review"
       ],
       "tool_recall": true,
       "order_ok": true,
       "params_ok": true,
-      "critic_status": "pass",
-      "error": "",
-      "plan_source": "llm",
-      "plan_step_count": 3,
-      "initial_tools": [
-        "arxiv_search",
-        "graph_review",
-        "writing_copilot"
+      "critic_status": "fail",
+      "critic_issues": [
+        {
+          "code": "uncited_claim",
+          "detail": "未标注 [n] 的事实断言：• 未说明 *Attention Is All You Need* 发表于 2017 年（尽管其中一节点含 `\"year\": \"2017\"`，但该字段属于节点 `6ac088d68"
+        }
       ],
-      "success": true
+      "verify_status": "fail",
+      "semantic_status": "fail",
+      "error": "",
+      "plan_source": "react",
+      "plan_step_count": 1,
+      "initial_tools": [
+        "graph_review"
+      ],
+      "success": false
     },
     {
       "query": "把这段内容翻译成中文",
@@ -67,8 +77,11 @@
       "order_ok": true,
       "params_ok": true,
       "critic_status": "pass",
+      "critic_issues": [],
+      "verify_status": "pass",
+      "semantic_status": "pass",
       "error": "",
-      "plan_source": "llm",
+      "plan_source": "react",
       "plan_step_count": 1,
       "initial_tools": [
         "read_translate"
@@ -81,19 +94,41 @@
         "arxiv_search"
       ],
       "planned_tools": [
+        "arxiv_search",
         "arxiv_search"
       ],
       "tool_recall": true,
       "order_ok": true,
       "params_ok": true,
-      "critic_status": "pass",
+      "critic_status": "fail",
+      "critic_issues": [
+        {
+          "code": "number_not_found",
+          "detail": "数值在检索片段中找不到出处：7"
+        },
+        {
+          "code": "number_not_found",
+          "detail": "数值在检索片段中找不到出处：7"
+        },
+        {
+          "code": "number_not_found",
+          "detail": "数值在检索片段中找不到出处：7"
+        },
+        {
+          "code": "number_not_found",
+          "detail": "数值在检索片段中找不到出处：7"
+        }
+      ],
+      "verify_status": "fail",
+      "semantic_status": "",
       "error": "",
-      "plan_source": "llm",
-      "plan_step_count": 1,
+      "plan_source": "react",
+      "plan_step_count": 2,
       "initial_tools": [
+        "arxiv_search",
         "arxiv_search"
       ],
-      "success": true
+      "success": false
     },
     {
       "query": "这篇论文的实验设置是什么",
@@ -107,8 +142,11 @@
       "order_ok": true,
       "params_ok": true,
       "critic_status": "pass",
+      "critic_issues": [],
+      "verify_status": "pass",
+      "semantic_status": "skipped",
       "error": "",
-      "plan_source": "llm",
+      "plan_source": "react",
       "plan_step_count": 1,
       "initial_tools": [
         "rag_qa"
@@ -127,8 +165,11 @@
       "order_ok": true,
       "params_ok": true,
       "critic_status": "pass",
+      "critic_issues": [],
+      "verify_status": "pass",
+      "semantic_status": "pass",
       "error": "",
-      "plan_source": "llm",
+      "plan_source": "react",
       "plan_step_count": 1,
       "initial_tools": [
         "dedup"
@@ -141,25 +182,31 @@
         "graph_review"
       ],
       "planned_tools": [
-        "arxiv_search",
-        "dedup",
-        "graph_review",
-        "writing_copilot"
+        "graph_review"
       ],
       "tool_recall": true,
       "order_ok": true,
       "params_ok": true,
-      "critic_status": "warn",
-      "error": "",
-      "plan_source": "llm",
-      "plan_step_count": 4,
-      "initial_tools": [
-        "arxiv_search",
-        "dedup",
-        "graph_review",
-        "writing_copilot"
+      "critic_status": "fail",
+      "critic_issues": [
+        {
+          "code": "number_not_found",
+          "detail": "数值在检索片段中找不到出处：5.2"
+        },
+        {
+          "code": "uncited_claim",
+          "detail": "未标注 [n] 的事实断言：- 节点 `1805526be4` 标题为 *BERT: Pre-training of Deep Bidirectional Transformers for*，arXiv ID | - 工具结果未包含任何关于 *Attention Is All You Need* 是否“首次提出纯注意力"
+        }
       ],
-      "success": true
+      "verify_status": "fail",
+      "semantic_status": "",
+      "error": "",
+      "plan_source": "react",
+      "plan_step_count": 1,
+      "initial_tools": [
+        "graph_review"
+      ],
+      "success": false
     },
     {
       "query": "帮我写论文框架",
@@ -167,20 +214,19 @@
         "writing_copilot"
       ],
       "planned_tools": [
-        "arxiv_search",
-        "graph_review",
         "writing_copilot"
       ],
       "tool_recall": true,
       "order_ok": true,
       "params_ok": true,
-      "critic_status": "warn",
+      "critic_status": "pass",
+      "critic_issues": [],
+      "verify_status": "pass",
+      "semantic_status": "pass",
       "error": "",
-      "plan_source": "llm",
-      "plan_step_count": 3,
+      "plan_source": "react",
+      "plan_step_count": 1,
       "initial_tools": [
-        "arxiv_search",
-        "graph_review",
         "writing_copilot"
       ],
       "success": true
@@ -199,8 +245,16 @@
       "order_ok": true,
       "params_ok": true,
       "critic_status": "warn",
+      "critic_issues": [
+        {
+          "code": "uncited_claim",
+          "detail": "未标注 [n] 的事实断言：- Transformer 原始论文《Attention Is All You Need》（arXiv:1706.03762）是基石论文（cornerstone），具有最高介数中心"
+        }
+      ],
+      "verify_status": "pass",
+      "semantic_status": "pass",
       "error": "",
-      "plan_source": "llm",
+      "plan_source": "react",
       "plan_step_count": 2,
       "initial_tools": [
         "rag_qa",
@@ -220,8 +274,11 @@
       "order_ok": true,
       "params_ok": true,
       "critic_status": "pass",
+      "critic_issues": [],
+      "verify_status": "pass",
+      "semantic_status": "pass",
       "error": "",
-      "plan_source": "llm",
+      "plan_source": "react",
       "plan_step_count": 1,
       "initial_tools": [
         "read_translate"
@@ -240,8 +297,11 @@
       "order_ok": true,
       "params_ok": true,
       "critic_status": "pass",
+      "critic_issues": [],
+      "verify_status": "pass",
+      "semantic_status": "pass",
       "error": "",
-      "plan_source": "llm",
+      "plan_source": "react",
       "plan_step_count": 1,
       "initial_tools": [
         "rag_qa"
@@ -260,8 +320,11 @@
       "order_ok": true,
       "params_ok": true,
       "critic_status": "pass",
+      "critic_issues": [],
+      "verify_status": "pass",
+      "semantic_status": "pass",
       "error": "",
-      "plan_source": "llm",
+      "plan_source": "react",
       "plan_step_count": 1,
       "initial_tools": [
         "rag_qa"

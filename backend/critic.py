@@ -62,6 +62,18 @@ def critique(answer, hits, plan=None, verify_result=None):
     for m in v.get("misplaced_numbers", []):
         issues.append({"code": "number_misplaced", "severity": "warn",
                        "detail": "数值存在但不在所引片段：%s" % m.get("value")})
+    sem = v.get("semantic") or {}
+    sem_fail = sem.get("status") == "fail"
+    for claim in (sem.get("claims") or [])[:4]:
+        label = claim.get("label")
+        if label not in ("contradicted", "unsupported"):
+            continue
+        issues.append({
+            "code": "semantic_" + label,
+            "severity": "fail" if (label == "contradicted" or sem_fail) else "warn",
+            "detail": "语义核验：%s（%s）" % (
+                str(claim.get("text", ""))[:70], str(claim.get("reason", ""))[:80]),
+        })
     uncited = _uncited_claims(answer, len(hits))
     if uncited:
         issues.append({"code": "uncited_claim", "severity": "warn",

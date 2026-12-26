@@ -143,3 +143,16 @@ def test_future_solve_or_fallback(monkeypatch):
     assert r["ok"] is True
     assert r["candidates"][0]["title"] == "Multimodal Transformer"
     assert " AND " in calls[0] and " OR " in r["query"]
+
+
+def test_verify_answer_full_merges_semantic_fail(monkeypatch):
+    hits = [{"title": "T", "page": 1, "text": "The Transformer has 6 layers.", "score": 0.5}]
+    monkeypatch.setattr(
+        main.semantic_verify, "verify_semantic",
+        lambda answer, hs: {"status": "fail", "ok": False, "reason": "语义矛盾", "claims": []},
+    )
+    v = main._verify_answer_full("Transformer 由 6 层构成 [1]。", hits)
+    assert v["status"] == "fail"
+    assert v["ok"] is False
+    assert v["refusal"]
+    assert v["semantic"]["status"] == "fail"

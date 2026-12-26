@@ -7,6 +7,7 @@ def test_react_function_calling_loop(monkeypatch):
     monkeypatch.setattr(llm, "API_KEY", "test-key")
     calls = []
     turns = {"n": 0}
+    choices = []
 
     def fake_tool(tool, query, args=None):
         calls.append((tool, args or {}))
@@ -19,6 +20,7 @@ def test_react_function_calling_loop(monkeypatch):
 
     def fake_chat_message(messages, **kwargs):
         turns["n"] += 1
+        choices.append(kwargs.get("tool_choice"))
         # 必须把 Function Calling tools 传给模型
         assert kwargs.get("tools"), "ReAct 必须传入 tools schema"
         if turns["n"] == 1:
@@ -50,6 +52,8 @@ def test_react_function_calling_loop(monkeypatch):
     assert tokens == result["answer"]
     assert result["critic"]["status"] in ("pass", "warn")
     assert turns["n"] == 3   # 两轮工具调用 + 一轮收敛回答
+    assert choices[0] == "required"      # 研究类请求首轮强制至少调用一个工具
+    assert choices[1:] == ["auto", "auto"]
 
 
 def test_react_disabled_without_api_key(monkeypatch):

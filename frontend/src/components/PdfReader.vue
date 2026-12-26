@@ -56,7 +56,7 @@ export default defineComponent({
       pageCanvases: {} as Record<number, HTMLCanvasElement>,
       pageHeight: 600,
       observer: null as any,
-      _scrollTimer: 0 as any,
+      scrollTimer: 0 as any,
     }
   },
   methods: {
@@ -197,9 +197,9 @@ export default defineComponent({
     },
     onScroll(e: any) {
       if (!this.continuous) return
-      if (this._scrollTimer) return
-      this._scrollTimer = setTimeout(() => {
-        this._scrollTimer = 0
+      if (this.scrollTimer) return
+      this.scrollTimer = setTimeout(() => {
+        this.scrollTimer = 0
         const wrap = e.target as HTMLElement
         if (!wrap) return
         const wr = wrap.getBoundingClientRect()
@@ -241,7 +241,7 @@ export default defineComponent({
   mounted() { this.load() },
   beforeUnmount() {
     if (this.observer) { this.observer.disconnect(); this.observer = null }
-    if (this._scrollTimer) clearTimeout(this._scrollTimer)
+    if (this.scrollTimer) clearTimeout(this.scrollTimer)
     try { if (this.doc && this.doc.destroy) this.doc.destroy() } catch { /* ignore */ }
   },
 })

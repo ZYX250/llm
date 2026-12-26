@@ -48,25 +48,25 @@
 - **PlannerAgent**（`planner.py`）：执行前把意图拆成有序多步工具计划（含参数与理由）；有 API Key 时走 LLM JSON 规划，失败/离线回退规则。接口 `GET /agent/plan?q=` 可预览。
 - **ExecutorAgent**（`agent.py`）：按计划顺序执行工具，把结果写入共享黑板；发出 `step` 事件与 `state` 迁移事件。
 - **WriterAgent**：基于编号工具观察撰写；`stream=True` 时用 `llm.stream_chat` 产出 `token` 事件，最终回答可 token 级流式；非流式用于 `/agent/chat` 与评测。
-- **CriticAgent**（`critic.py` / `verify.py`）：引用越界、数值无出处/标错、未标注断言、目标覆盖；fail 时触发 Writer 修订一次，仍 fail 则拒答；结构编号（年份/页码/行首序号/Markdown 小节编号）豁免。
+- **CriticAgent**（`critic.py` / `verify.py` / `semantic_verify.py`）：引用越界、数值无出处/标错、未标注断言、目标覆盖，以及带引用句子的语义支持/矛盾核验；fail 时触发 Writer 修订一次，仍 fail 则拒答；结构编号（年份/页码/行首序号/Markdown 小节编号）与标识符/日期豁免。
 - 状态机：`planning → executing → drafting ⇄ critiquing/revising → done/refused`；共享黑板保存 plan/observations/draft/verdict/trace，SSE 事件为 `state/step/token/replace/final`。
-- 线上实测（2026-12-18）：12 个任务 12/12（多步 2/2）、平均初始计划 1.75 步，Critic 9 pass / 3 warn / 0 fail；证据 `eval/agent_eval_report_live.json`。
+- 线上实测（2026-12-26，默认 ReAct，首轮 `tool_choice=required`）：工具召回/顺序 12/12、端到端 8/12、多步 1/2、平均 1.25 步；固定 Planner 历史 12/12 归档为 `agent_eval_report_live_planner.json`，不能再作为默认路径成绩。
 
 ## 4 检索与评测（P2-2）
 
-- 两阶段：混合检索（TF-IDF + Dense，RRF 定序）→ `rerank.py` 重排（在 `_expand_retrieval` 内执行，`/qa`、`/qa/stream`、Agent 的 `rag_qa` 共用；离线关键词重叠兜底，预留 gte-reranker/cross-encoder 接入，无模型时降级不中断）。
+- 两阶段：混合检索（TF-IDF + Dense，RRF 定序）→ `rerank.py` 重排（在 `_expand_retrieval` 内执行，`/qa`、`/qa/stream`、Agent 的 `rag_qa` 共用；默认调用 qwen3-rerank cross-encoder，API 失败/无 Key 时降级关键词重排）。
 - 评测：`backend/eval/run_eval.py`，12 条固定 QA（问题→answer span→gold 页），页面级去重。
 
-| 指标 | 无重排 | + 关键词重排 |
-|---|---:|---:|
-| recall@5 / recall@10 | 1.0 / 1.0 | 1.0 / 1.0 |
-| MRR | 0.7736 | **0.8819** |
-| nDCG@5 | 0.7873 | **0.8275** |
+| 指标 | 无重排 | + 关键词重排 | + qwen3-rerank |
+|---|---:|---:|---:|
+| recall@5 / recall@10 | 1.0 / 1.0 | 1.0 / 1.0 | 1.0 / 1.0 |
+| MRR | 0.7736 | **0.8819** | **0.9167** |
+| nDCG@5 | 0.7873 | **0.8275** | **0.8485** |
 
-复现：`cd backend && python eval/run_eval.py`（产出 eval/eval_report.json）。本次 dense 不可用，结果降级为 sparse；rerank 只证明离线关键词重排的增量，不外推到 cross-encoder。
+复现：`cd backend && python eval/run_eval.py`（离线关键词）与 `python eval/rerank_eval.py`（qwen3-rerank，需 Key；产出 rerank_eval_report.json）。两者都基于单篇 v7 的 12 题 sparse 召回。
 
-- Agent 任务评测：`backend/eval/agent_eval.py` + `agent_tasks.json`（12 个任务，其中 2 个多步）；离线规则规划 `task_success_rate=1.0`（12/12，平均 1.17 步）；线上 LLM 实测 12/12、多步 2/2、平均初始计划 **1.75 步**（`eval/agent_eval_report_live.json`），Critic 9 pass/3 warn/0 fail。
-- 程序化校验基准：`backend/eval/critic_eval.py` + `critic_cases.json`（46 条合成样例 + 2 条盲区探针）；当前 verify 与 Critic 的状态一致率均为 1.0，fail/warn P/R/F1 均为 1.0；两类已知盲区（混合回答中的未引用数值、语义越界）见 `docs/EVALUATION.md`。
+- Agent 任务评测：`backend/eval/agent_eval.py` + `agent_tasks.json`（12 个任务，其中 2 个多步）；离线规则规划 12/12（1.17 步）；默认 ReAct live 8/12（工具召回/顺序 12/12、多步 1/2、平均 1.25 步）；固定 Planner 历史 12/12（1.75 步）另存 `agent_eval_report_live_planner.json`。
+- 校验基准与回答级对照：`critic_cases.json` 46 条 + 2 探针，verify/Critic 状态一致率 1.0、fail/warn P/R/F1 1.0；`answer_eval_report.json` 为 12 题 × 3 条件 pilot（Guard 语义支持率 0.7727→0.8929，Guard+verify 拒答 5/12）；两类程序化盲区与语义裁判边界见 `docs/EVALUATION.md`。
 - 相关工作和定位：`docs/RELATED_WORK.md`。
 
 ## 5 创新闭环（P1）
@@ -80,12 +80,12 @@
 
 - 本地：`python start.py`（详见 README）。
 - Docker：`copy backend\.env.example backend\.env` → `docker compose up --build`。
-- 测试：`cd backend && .venv\Scripts\python.exe -m pytest tests -q` → **113 passed**。
+- 测试：`cd backend && .venv\Scripts\python.exe -m pytest tests -q` → **124 passed**。
 - 代码规范：`backend/.ruff.toml`（ruff）；CI 见 `.github/workflows/ci.yml`。
 
 ## 7 评测与测试
 
-- 113 条 pytest：原 83 条 + ReAct 3 + GitHub 校验 6 + arXiv 追踪 2 + 旧 idea 校验 4 + 引用含金量 2 + 自动入库/正文引用定位 4 + CSV→TikZ 6 + arXiv 查询构造 3。
+- 124 条 pytest：原 83 条 + ReAct 3 + GitHub 校验 6 + arXiv 追踪 2 + 旧 idea 校验 4 + 引用含金量 2 + 自动入库/正文引用定位 4 + CSV→TikZ 6 + arXiv 查询构造 3 + cross-encoder rerank 2 + 语义核验 6 + 语义集成 1 + 自定义拒答 1 + 标识符/编号豁免 1。
 - 检索评测：§4；程序化校验基准与回答级对照协议见 `docs/EVALUATION.md`。
 - CI 的测试与离线评测不依赖 LLM/API key；线上 Agent 评测（`--live`）需要 `.env` 中的 API Key。
 
@@ -93,11 +93,11 @@
 
 - 公式为「行级文本识别 + 页码定位」，未做 LaTeX 结构化还原（需 MinerU/pix2tex）。
 - 表格结构用 PyMuPDF find_tables，复杂三线表列数偏少（已过滤假阳性，结构化还原待加强）。
-- 阅读页已支持 PDF.js 原版渲染（翻页/缩放/自适应）、引用 `[n]` 跳转、中英联动滚动、划词翻译；KaTeX 公式经 CDN 渲染。PDF 画布层暂不支持文本选择（公式渲染以文字模式为准）。
-- rerank：已给出无重排 vs 离线关键词重排的对照（MRR 0.7736→0.8819）；dense/cross-encoder 的对照仍为后续工作。
-- 程序化校验只检查引用编号、数值与目标覆盖，不做语义蕴含；46 条基准中混合回答未引用数值、语义越界两类盲区会漏检（`EVALUATION.md` §4–5）。
-- Agent 是单底层模型的多角色状态机，不是多模型协同；线上 12 任务为单次运行，尚未做重复采样与答案正确性人工判定。
-- 「谁解决/仍开放」当前实现 arXiv 候选检索（`/future-work/solve`），自动判定仍依赖人工/语义匹配；反馈已落盘但尚未接入排序；一键入库尚未实现。
+- 阅读页已支持 PDF.js 原版渲染（翻页/缩放/自适应）、引用 `[n]` 跳转、中英联动滚动、划词翻译；KaTeX 已本地化（`public/katex/`）。PDF 画布层暂不支持文本选择（公式渲染以文字模式为准）。
+- rerank：离线关键词（MRR 0.7736→0.8819）与 qwen3-rerank cross-encoder（0.8819→0.9167）已分别对照；dense 消融与更大题库未做。
+- 程序化校验只检查引用编号、数值与目标覆盖；语义核验是 LLM 裁判而非独立 NLI，只核验带引用句子；46 条基准中混合回答未引用数值、语义越界两类盲区仍存在（`EVALUATION.md` §4–5）。
+- Agent 是单底层模型的多角色状态机/ReAct，不是多模型协同；默认 ReAct live 仅单次 12 题（8/12），尚无重复采样与人工答案正确性判定。
+- 「谁解决/仍开放」用关键词 AND/OR 检索 + 时间线/相似度判定，仍需人工复核；反馈已落盘但尚未接入排序；一键入库已实现（`/ingest/arxiv`，仅 arXiv、无批量队列/重试）。
 - 单机内存向量库、单用户会话；多租户与任务队列为后续工作。
 
 ## 附录：接口清单（新增/变更）

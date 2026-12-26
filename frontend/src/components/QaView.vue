@@ -100,9 +100,11 @@ export default defineComponent({
       this.$nextTick(() => { if (this.qaQuery) this.askQA() })
     },
     toggleQaScope(id: string) {
-      this.qaScope.includes(id)
-        ? (this.qaScope = this.qaScope.filter((x) => x !== id))
-        : this.qaScope.push(id)
+      if (this.qaScope.includes(id)) {
+        this.qaScope = this.qaScope.filter((x) => x !== id)
+      } else {
+        this.qaScope.push(id)
+      }
     },
     askPreset(q: string) { this.qaQuery = q; this.askQA() },
     async askQA() {

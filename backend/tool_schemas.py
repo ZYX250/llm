@@ -19,7 +19,7 @@ def _tool(name, desc, properties, required=None):
 REACT_TOOLS = [
     _tool(
         "rag_qa",
-        "对已入库论文做单篇/多篇抗幻觉 RAG 问答，返回带页码溯源与置信度的答案。",
+        "检索并回答已入库论文的事实/实验设置/超参数/指标/创新点/多论文对比；用户说“这篇论文/本文/该研究”时默认检索库中论文，直接调用。返回带页码溯源与置信度的答案。",
         {
             "query": {"type": "string", "description": "要回答的问题"},
             "paper_ids": {"type": "array", "items": {"type": "string"},
@@ -35,7 +35,7 @@ REACT_TOOLS = [
     ),
     _tool(
         "read_translate",
-        "列出已入库论文，供中英对照阅读与翻译。",
+        "列出已入库论文并进入中英对照阅读/翻译流程；用户要求翻译、润色、双语阅读但未给出原文时，先调用本工具列出可处理论文，不要直接反问或凭记忆作答。",
         {"query": {"type": "string", "description": "可留空"}},
     ),
     _tool(
@@ -49,13 +49,13 @@ REACT_TOOLS = [
     ),
     _tool(
         "graph_review",
-        "生成局域引用图谱，挖掘基石/衍生论文，输出领域综述与未来方向。",
+        "生成局域引用图谱，分析论文继承/影响关系，挖掘基石/衍生论文，输出领域综述与未来方向；用户要求领域综述或引用图谱时调用。",
         {"query": {"type": "string", "description": "可留空"}},
     ),
     _tool(
         "writing_copilot",
-        "学术写作 Copilot：论文框架、TikZ/Mermaid/Graphviz 拓扑脚本、CSV 可视化、学术翻译。",
-        {"query": {"type": "string", "description": "写作/绘图需求描述"}},
+        "学术写作 Copilot：论文框架、TikZ/Mermaid/Graphviz 拓扑脚本、CSV 可视化、对用户给出的具体文本做学术翻译/润色。",
+        {"query": {"type": "string", "description": "写作/绘图/翻译需求描述"}},
         ["query"],
     ),
     _tool(
@@ -79,7 +79,7 @@ REACT_TOOLS = [
     ),
     _tool(
         "general",
-        "无法归类时的一般性回答。",
+        "仅用于与论文/科研任务无关的寒暄或常识解释；任何涉及论文库、arXiv、图谱、综述、翻译、写作、去重的请求都不要使用本工具。",
         {"query": {"type": "string"}},
     ),
 ]

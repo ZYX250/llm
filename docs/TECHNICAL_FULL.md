@@ -42,11 +42,11 @@
 
 | 指标 | 数值 |
 |---|---|
-| 后端模块 | 16 个（main + parser / layout / vectorstore / rerank / planner / critic / agent / verify / diff / future_work / graph / feedback / arxiv / viz / llm） |
-| 测试 | 113 条 pytest，全部离线可复现 |
-| 端点 | 38 个 |
-| 评测 | 检索消融 + 46 条校验基准 + Agent 线上 12/12（平均 1.75 步） |
-| 部署 | Docker compose 一键 + CI（ruff + pytest + 离线评测 + build） |
+| 后端模块 | 21 个（main + parser / layout / vectorstore / rerank / semantic_verify / planner / critic / agent / verify / diff / future_work / graph / feedback / arxiv / viz / llm 等） |
+| 测试 | 124 条 pytest，全部离线可复现 |
+| 端点 | 47 个 |
+| 评测 | 检索/cross-encoder 消融 + 46 条校验基准 + 默认 ReAct live 8/12（工具召回/顺序 12/12）+ 12 题回答级 pilot |
+| 部署 | Docker compose 一键 + CI（ruff + pytest + 离线评测 + 前端 typecheck/lint/build） |
 
 ---
 
@@ -94,15 +94,15 @@ FastAPI 后端
 
 ### 4.2 抗幻觉：从提示词约束升级为程序判定
 
-`critic.py` 四重校验（引用白名单 / 数值逐句回查 / 未标注事实断言 / 目标覆盖），fail 即拒答。流式场景用 `replace` 事件撤回已上屏内容。演示：问一个论文里不存在的数值 → fail 拒答并给出原因。评测：`critic_cases.json` 46 条合成样例 + 2 条盲区探针；verify/Critic 状态一致率均 1.0、fail/warn F1 均 1.0；语义蕴含与混合回答未引用数值两类盲区见 `EVALUATION.md`。
+`critic.py` 四重校验（引用白名单 / 数值逐句回查 / 未标注事实断言 / 目标覆盖），`semantic_verify.py` 另用 LLM 裁判检查带引用句子；fail 即拒答。流式场景用 `replace` 事件撤回已上屏内容。评测：`critic_cases.json` 46 条合成样例 + 2 条盲区探针；verify/Critic 状态一致率均 1.0、fail/warn F1 均 1.0；`answer_eval_report.json` 为 12 题×3 条件 pilot（Guard 语义支持率 0.7727→0.8929，Guard+verify 拒答 5/12）；语义裁判边界见 `EVALUATION.md`。
 
 ### 4.3 检索：双路混合 + RRF + 重排
 
-TF-IDF（0.4）+ Dense（0.6）→ RRF 定序（排序键与分数解耦，避免 RRF 分数量级击穿阈值）→ `rerank.py` 重排（离线关键词兜底，预留 cross-encoder）。离线 v7 12 题消融：无重排 MRR 0.7736 / nDCG@5 0.7873 → 关键词重排 0.8819 / 0.8275；dense 缺失时降级为 sparse，cross-encoder 仍为后续。
+TF-IDF（0.4）+ Dense（0.6）→ RRF 定序（排序键与分数解耦，避免 RRF 分数量级击穿阈值）→ `rerank.py`（默认 qwen3-rerank cross-encoder，失败/无 Key 降级关键词）。离线 v7 12 题消融：无重排 MRR 0.7736 / nDCG@5 0.7873 → 关键词重排 0.8819 / 0.8275 → qwen3-rerank 0.9167 / 0.8485；dense 缺失时降级为 sparse。
 
 ### 4.4 Agent：多角色状态机（Planner → Executor → Writer → Critic）
 
-`planner.py` 的 PlannerAgent 产出带参计划 → `agent.py` 的 ExecutorAgent 按顺序执行工具并写入共享黑板 → WriterAgent 基于带编号观察撰写（`stream=True` 时 token 级流式）→ CriticAgent 校验最终回答并在 fail 时触发 Writer 修订（最多一次，仍 fail 拒答）。SSE 事件为 `state/step/token/replace/final`；2026-12-18 线上 12 任务实测 12/12、平均初始计划 1.75 步（Critic 9 pass/3 warn/0 fail），证据 `eval/agent_eval_report_live.json`。相关工作与定位见 `docs/RELATED_WORK.md`。
+默认 ReAct Function Calling（研究类请求首轮 `tool_choice=required`，最多 6 轮）→ `_write_and_critique` 的 Writer/Critic；异常/无 Key 回退固定 PlannerAgent→ExecutorAgent→WriterAgent→CriticAgent。SSE 事件为 `state/step/token/replace/final`；2026-12-26 默认 ReAct live 为 8/12（工具召回/顺序 12/12、多步 1/2、平均 1.25 步），固定 Planner 历史 12/12 另存 `agent_eval_report_live_planner.json`。相关工作与定位见 `docs/RELATED_WORK.md`。
 
 ---
 
@@ -138,11 +138,11 @@ arXiv 检索 + GitHub 可复现标记 + 点赞/踩（feedback.jsonl 持久化）
 
 ### 6.1 测试
 
-113 条 pytest（原 83 条 + ReAct / GitHub 校验 / arXiv 追踪 / 旧 idea 校验 / 引用含金量 / 自动入库与正文引用定位 21 条 + CSV→TikZ 6 条 + arXiv 查询构造 3 条）。检索评测 recall@5=1.0、MRR=0.8819、nDCG@5=0.8275；校验基准 46 条；Agent 固定规划路径历史线上 12/12（平均 1.75 步）与离线 12/12（1.17 步），当前默认 ReAct 路径需联网重跑 `--live`；协议与局限见 `docs/EVALUATION.md`，相关工作见 `docs/RELATED_WORK.md`。
+124 条 pytest（原 83 条 + ReAct / GitHub 校验 / arXiv 追踪 / 旧 idea 校验 / 引用含金量 / 自动入库与正文引用定位 21 条 + CSV→TikZ 6 条 + arXiv 查询构造 3 + cross-encoder rerank 2 + 语义核验 6 + 语义集成 1 + 自定义拒答 1 + 标识符/编号豁免 1 条）。检索评测：离线关键词 MRR 0.8819、nDCG@5 0.8275；qwen3-rerank MRR 0.9167、nDCG@5 0.8485；校验基准 46 条；默认 ReAct live 8/12（工具召回/顺序 12/12）、固定 Planner 历史 12/12 另存；协议与局限见 `docs/EVALUATION.md`，相关工作见 `docs/RELATED_WORK.md`。
 
 ### 6.2 部署
 
-Docker compose（backend + frontend/nginx，SSE 关缓冲，数据卷持久化）；CI（ruff + pytest + 前端 build）；本地 `python start.py` 一键启动。
+Docker compose（backend + frontend/nginx，SSE 关缓冲，数据卷持久化）；CI（ruff + pytest + 前端 typecheck/lint/build）；本地 `python start.py` 一键启动。
 
 ### 6.3 安全与合规
 
@@ -162,7 +162,7 @@ Docker compose（backend + frontend/nginx，SSE 关缓冲，数据卷持久化�
 
 ### 7.2 应用创新点
 
-证据约束闭环、演示即验证（v1/v7 diff / Future Work / 编造数值拒答）、可复现评测（113 测试 + recall/nDCG + 46 条校验基准 + Agent 线上 12/12/平均 1.75 步）、双通道交付（本地 + Docker + CI）。
+证据约束闭环、演示即验证（v1/v7 diff / Future Work / 编造数值拒答）、可复现评测（124 测试 + recall/nDCG + cross-encoder 消融 + 46 条校验基准 + 默认 ReAct live + 回答级 pilot）、双通道交付（本地 + Docker + CI）。
 
 ---
 
@@ -176,14 +176,14 @@ Docker compose（backend + frontend/nginx，SSE 关缓冲，数据卷持久化�
 
 - 公式为「行级文本识别 + 页码定位」，未做 LaTeX 结构化还原（需 MinerU/pix2tex）。
 - 表格用 find_tables，复杂三线表列数偏少。
-- PDF.js 原版渲染与 KaTeX（CDN）已集成；PDF 画布层文本选择、公式可选中为后续增强。
-- 程序化校验只覆盖引用/数值一致性，不做语义蕴含；46 条基准中混合回答未引用数值、语义越界两类盲区会漏检。
-- 「谁解决/仍开放」自动判定未完成（已有 arXiv 候选检索）；反馈落盘但未接入排序；一键入库未实现；单机内存向量库、单用户会话。
-- 评测规模有限：检索为单篇 12 题 sparse-only；Agent 线上为单次 12 任务，只衡量工具/顺序/Critic/非空，无重复采样与答案正确性人工判定；用户研究尚未做。
+- PDF.js 原版渲染与本地 KaTeX（`public/katex/`）已集成；PDF 画布层文本选择、公式可选中为后续增强。
+- 程序化校验覆盖引用/数值；语义核验是 LLM 裁判而非独立 NLI，只核验带引用句子；无引用断言、数值换算等仍可能漏检。
+- 「谁解决/仍开放」使用关键词 AND/OR + 时间线/相似度判定，仍需人工复核；反馈落盘但未接入排序；一键入库已实现（`/ingest/arxiv`，仅 arXiv、无批量队列/重试）；单机内存向量库、单用户会话。
+- 评测规模有限：检索为单篇 12 题 sparse-only；默认 ReAct live 为单次 12 任务（8/12），只衡量工具/顺序/Critic/非空，无重复采样与答案正确性人工判定；回答级对照为 12 题单次 pilot，用户研究仅有方案。
 
 ### 8.3 未来展望
 
-接入 cross-encoder 精排、结构化公式识别与三线表还原、Semantic Scholar/OpenAlex 学术图谱、多用户与任务队列；评测方面补充重复线上 Agent 采样与答案正确性判定、普通 RAG / Guard / Guard+verify 的回答级对照、语义蕴含校验与用户研究。
+结构化公式识别与三线表还原、Semantic Scholar/OpenAlex 学术图谱、多用户与任务队列；评测方面扩大回答级对照（20 题×3 条件×3 次）、重复线上 Agent 采样与答案正确性判定、独立 NLI/多模型语义核验与用户研究。
 
 ---
 

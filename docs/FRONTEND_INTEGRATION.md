@@ -39,7 +39,7 @@ npm install
 - 文字选中/引用跳转/划词翻译仍在「原文/中英对照」文字模式（PDF.js 画布层不做文本选择）。
 
 ### 3.3 KaTeX（公式渲染）
-- 公式由 `index.html` 引入的 KaTeX 0.16.9（bootcdn）渲染；`src/markdown.ts` 的 `renderRich()` / `renderFormula()` 处理 `\[...\]` / `\(...\)` / `$$...$$` / `$...$`，问答、解析公式页签与阅读正文的公式条自动生效；阅读页还会按页展示 HTML 表格与连续滚动页面。
+- 公式由 `index.html` 引入的本地 KaTeX 0.16.9（`public/katex/`，含字体，无 CDN）渲染；`src/markdown.ts` 的 `renderRich()` / `renderFormula()` 处理 `\[...\]` / `\(...\)` / `$$...$$` / `$...$`，问答、解析公式页签与阅读正文的公式条自动生效；阅读页还会按页展示 HTML 表格与连续滚动页面。
 - 未引入 `katex` npm 包；若需完全离线，把 `katex.min.js`、`katex.min.css` 与字体文件放进 `frontend/public/katex/`，改 `index.html` 的引用即可。
 
 ## 5 端到端冒烟测试（可选）

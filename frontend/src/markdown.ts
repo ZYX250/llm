@@ -46,7 +46,7 @@ export function renderRich(t: string): string {
       }
       const raw = p.s
       let display = false
-      let tex = raw
+      let tex: string
       if (raw.startsWith('\\[') || raw.startsWith('$$')) {
         display = true
         tex = raw.slice(2, -2)

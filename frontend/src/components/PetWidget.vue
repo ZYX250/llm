@@ -52,7 +52,7 @@ export default defineComponent({
         { l: '和BERT比', q: '这篇论文的方法和 BERT 相比有什么优势？' },
         { l: '帮我写综述', q: '基于已入库论文帮我写一段综述' },
       ],
-      _petMove: null as any, _petUp: null as any,
+      petMove: null as any, petUp: null as any,
     }
   },
   computed: {
@@ -133,10 +133,10 @@ export default defineComponent({
     onPetDown(e: any) {
       if (this.petOpen && e.target.closest('.pet-card')) return
       this.petDrag = { sx: e.clientX, sy: e.clientY, ox: this.petX, oy: this.petY, moved: false }
-      this._petMove = (ev: any) => this.onPetMove(ev)
-      this._petUp = () => this.onPetUp()
-      window.addEventListener('mousemove', this._petMove)
-      window.addEventListener('mouseup', this._petUp)
+      this.petMove = (ev: any) => this.onPetMove(ev)
+      this.petUp = () => this.onPetUp()
+      window.addEventListener('mousemove', this.petMove)
+      window.addEventListener('mouseup', this.petUp)
       e.preventDefault()
     },
     onPetMove(ev: any) {
@@ -149,8 +149,8 @@ export default defineComponent({
     onPetUp() {
       const d = this.petDrag
       this.petDrag = null
-      if (this._petMove) window.removeEventListener('mousemove', this._petMove)
-      if (this._petUp) window.removeEventListener('mouseup', this._petUp)
+      if (this.petMove) window.removeEventListener('mousemove', this.petMove)
+      if (this.petUp) window.removeEventListener('mouseup', this.petUp)
       if (d && !d.moved) this.petOpen = !this.petOpen
     },
   },

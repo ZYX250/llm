@@ -6,6 +6,9 @@
   "multi_step_tasks": 2,
   "multi_step_success_rate": 1.0,
   "avg_planned_steps": 1.17,
+  "plan_sources": {
+    "unknown": 12
+  },
   "note": "离线：只验证规则规划器的工具选择与顺序，不代表线上回答质量。",
   "rows": [
     {

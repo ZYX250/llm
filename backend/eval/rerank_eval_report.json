@@ -1,0 +1,548 @@
+{
+  "n_queries": 12,
+  "cross_encoder_available": true,
+  "rerank_model": "qwen3-rerank",
+  "keyword_metrics": {
+    "recall@5": 1.0,
+    "recall@10": 1.0,
+    "mrr": 0.8819,
+    "nDCG@5": 0.8275
+  },
+  "cross_encoder_metrics": {
+    "recall@5": 1.0,
+    "recall@10": 1.0,
+    "mrr": 0.9167,
+    "nDCG@5": 0.8485
+  },
+  "avg_keyword_seconds": 0.0,
+  "avg_cross_encoder_seconds": 0.475,
+  "note": "同一 v7 文档、同一 12 题 QA、同一 sparse 检索结果；关键词重排为离线基线，cross_encoder 为 DashScope qwen3-rerank（若不可用会自动降级，此时两组结果相同且 cross_encoder_available=false）。",
+  "rows": [
+    {
+      "query": "What optimizer hyperparameters are used for training?",
+      "gold_pages": [
+        7
+      ],
+      "keyword": {
+        "recall@5": 1,
+        "recall@10": 1,
+        "mrr": 1.0,
+        "nDCG@5": 1.0
+      },
+      "cross_encoder": {
+        "recall@5": 1,
+        "recall@10": 1,
+        "mrr": 1.0,
+        "nDCG@5": 1.0
+      },
+      "keyword_seconds": 0.0,
+      "cross_encoder_seconds": 0.48,
+      "cross_encoder_model": "qwen3-rerank",
+      "top5_cross_encoder": [
+        {
+          "page": 7,
+          "rerank_score": 0.8327
+        },
+        {
+          "page": 7,
+          "rerank_score": 0.5834
+        },
+        {
+          "page": 8,
+          "rerank_score": 0.5522
+        },
+        {
+          "page": 9,
+          "rerank_score": 0.5509
+        },
+        {
+          "page": 7,
+          "rerank_score": 0.5058
+        }
+      ]
+    },
+    {
+      "query": "What is the warmup_steps value?",
+      "gold_pages": [
+        7
+      ],
+      "keyword": {
+        "recall@5": 1,
+        "recall@10": 1,
+        "mrr": 0.3333,
+        "nDCG@5": 0.5
+      },
+      "cross_encoder": {
+        "recall@5": 1,
+        "recall@10": 1,
+        "mrr": 1.0,
+        "nDCG@5": 1.0
+      },
+      "keyword_seconds": 0.001,
+      "cross_encoder_seconds": 0.455,
+      "cross_encoder_model": "qwen3-rerank",
+      "top5_cross_encoder": [
+        {
+          "page": 7,
+          "rerank_score": 0.9016
+        },
+        {
+          "page": 7,
+          "rerank_score": 0.7971
+        },
+        {
+          "page": 6,
+          "rerank_score": 0.4947
+        },
+        {
+          "page": 6,
+          "rerank_score": 0.4887
+        },
+        {
+          "page": 4,
+          "rerank_score": 0.4701
+        }
+      ]
+    },
+    {
+      "query": "How many identical layers are stacked in encoder and decoder?",
+      "gold_pages": [
+        3
+      ],
+      "keyword": {
+        "recall@5": 1,
+        "recall@10": 1,
+        "mrr": 1.0,
+        "nDCG@5": 1.0
+      },
+      "cross_encoder": {
+        "recall@5": 1,
+        "recall@10": 1,
+        "mrr": 1.0,
+        "nDCG@5": 1.0
+      },
+      "keyword_seconds": 0.001,
+      "cross_encoder_seconds": 0.511,
+      "cross_encoder_model": "qwen3-rerank",
+      "top5_cross_encoder": [
+        {
+          "page": 3,
+          "rerank_score": 0.9694
+        },
+        {
+          "page": 3,
+          "rerank_score": 0.9287
+        },
+        {
+          "page": 5,
+          "rerank_score": 0.7721
+        },
+        {
+          "page": 1,
+          "rerank_score": 0.6031
+        },
+        {
+          "page": 6,
+          "rerank_score": 0.5922
+        }
+      ]
+    },
+    {
+      "query": "How many attention heads does the model use?",
+      "gold_pages": [
+        7,
+        9,
+        13,
+        14,
+        15
+      ],
+      "keyword": {
+        "recall@5": 1,
+        "recall@10": 1,
+        "mrr": 1.0,
+        "nDCG@5": 0.5531
+      },
+      "cross_encoder": {
+        "recall@5": 1,
+        "recall@10": 1,
+        "mrr": 0.5,
+        "nDCG@5": 0.214
+      },
+      "keyword_seconds": 0.001,
+      "cross_encoder_seconds": 0.448,
+      "cross_encoder_model": "qwen3-rerank",
+      "top5_cross_encoder": [
+        {
+          "page": 5,
+          "rerank_score": 0.8882
+        },
+        {
+          "page": 9,
+          "rerank_score": 0.7355
+        },
+        {
+          "page": 5,
+          "rerank_score": 0.6654
+        },
+        {
+          "page": 10,
+          "rerank_score": 0.5997
+        },
+        {
+          "page": 4,
+          "rerank_score": 0.5735
+        }
+      ]
+    },
+    {
+      "query": "How is positional encoding computed?",
+      "gold_pages": [
+        6
+      ],
+      "keyword": {
+        "recall@5": 1,
+        "recall@10": 1,
+        "mrr": 1.0,
+        "nDCG@5": 1.0
+      },
+      "cross_encoder": {
+        "recall@5": 1,
+        "recall@10": 1,
+        "mrr": 1.0,
+        "nDCG@5": 1.0
+      },
+      "keyword_seconds": 0.001,
+      "cross_encoder_seconds": 0.489,
+      "cross_encoder_model": "qwen3-rerank",
+      "top5_cross_encoder": [
+        {
+          "page": 6,
+          "rerank_score": 0.7947
+        },
+        {
+          "page": 6,
+          "rerank_score": 0.7314
+        },
+        {
+          "page": 6,
+          "rerank_score": 0.6686
+        },
+        {
+          "page": 9,
+          "rerank_score": 0.6638
+        },
+        {
+          "page": 9,
+          "rerank_score": 0.6369
+        }
+      ]
+    },
+    {
+      "query": "What is label smoothing regularization?",
+      "gold_pages": [
+        8
+      ],
+      "keyword": {
+        "recall@5": 1,
+        "recall@10": 1,
+        "mrr": 1.0,
+        "nDCG@5": 1.0
+      },
+      "cross_encoder": {
+        "recall@5": 1,
+        "recall@10": 1,
+        "mrr": 1.0,
+        "nDCG@5": 1.0
+      },
+      "keyword_seconds": 0.0,
+      "cross_encoder_seconds": 0.469,
+      "cross_encoder_model": "qwen3-rerank",
+      "top5_cross_encoder": [
+        {
+          "page": 8,
+          "rerank_score": 0.7222
+        },
+        {
+          "page": 7,
+          "rerank_score": 0.5048
+        },
+        {
+          "page": 6,
+          "rerank_score": 0.4518
+        },
+        {
+          "page": 9,
+          "rerank_score": 0.4468
+        },
+        {
+          "page": 5,
+          "rerank_score": 0.4379
+        }
+      ]
+    },
+    {
+      "query": "Which GPUs were used for training?",
+      "gold_pages": [
+        2,
+        7,
+        8
+      ],
+      "keyword": {
+        "recall@5": 1,
+        "recall@10": 1,
+        "mrr": 1.0,
+        "nDCG@5": 1.0
+      },
+      "cross_encoder": {
+        "recall@5": 1,
+        "recall@10": 1,
+        "mrr": 1.0,
+        "nDCG@5": 0.9675
+      },
+      "keyword_seconds": 0.0,
+      "cross_encoder_seconds": 0.45,
+      "cross_encoder_model": "qwen3-rerank",
+      "top5_cross_encoder": [
+        {
+          "page": 7,
+          "rerank_score": 0.8703
+        },
+        {
+          "page": 8,
+          "rerank_score": 0.824
+        },
+        {
+          "page": 1,
+          "rerank_score": 0.7679
+        },
+        {
+          "page": 8,
+          "rerank_score": 0.7645
+        },
+        {
+          "page": 2,
+          "rerank_score": 0.7342
+        }
+      ]
+    },
+    {
+      "query": "What is the maximum path length for self-attention?",
+      "gold_pages": [
+        6,
+        7
+      ],
+      "keyword": {
+        "recall@5": 1,
+        "recall@10": 1,
+        "mrr": 1.0,
+        "nDCG@5": 1.0
+      },
+      "cross_encoder": {
+        "recall@5": 1,
+        "recall@10": 1,
+        "mrr": 1.0,
+        "nDCG@5": 1.0
+      },
+      "keyword_seconds": 0.001,
+      "cross_encoder_seconds": 0.459,
+      "cross_encoder_model": "qwen3-rerank",
+      "top5_cross_encoder": [
+        {
+          "page": 7,
+          "rerank_score": 0.9218
+        },
+        {
+          "page": 6,
+          "rerank_score": 0.8841
+        },
+        {
+          "page": 6,
+          "rerank_score": 0.8449
+        },
+        {
+          "page": 6,
+          "rerank_score": 0.7754
+        },
+        {
+          "page": 7,
+          "rerank_score": 0.6113
+        }
+      ]
+    },
+    {
+      "query": "What beam search parameters are used for decoding?",
+      "gold_pages": [
+        8,
+        9
+      ],
+      "keyword": {
+        "recall@5": 1,
+        "recall@10": 1,
+        "mrr": 1.0,
+        "nDCG@5": 1.0
+      },
+      "cross_encoder": {
+        "recall@5": 1,
+        "recall@10": 1,
+        "mrr": 1.0,
+        "nDCG@5": 1.0
+      },
+      "keyword_seconds": 0.0,
+      "cross_encoder_seconds": 0.532,
+      "cross_encoder_model": "qwen3-rerank",
+      "top5_cross_encoder": [
+        {
+          "page": 8,
+          "rerank_score": 0.7742
+        },
+        {
+          "page": 9,
+          "rerank_score": 0.7479
+        },
+        {
+          "page": 9,
+          "rerank_score": 0.6291
+        },
+        {
+          "page": 9,
+          "rerank_score": 0.5433
+        },
+        {
+          "page": 5,
+          "rerank_score": 0.4567
+        }
+      ]
+    },
+    {
+      "query": "What is byte-pair encoding used for?",
+      "gold_pages": [
+        7,
+        9
+      ],
+      "keyword": {
+        "recall@5": 1,
+        "recall@10": 1,
+        "mrr": 1.0,
+        "nDCG@5": 0.6131
+      },
+      "cross_encoder": {
+        "recall@5": 1,
+        "recall@10": 1,
+        "mrr": 1.0,
+        "nDCG@5": 0.6131
+      },
+      "keyword_seconds": 0.0,
+      "cross_encoder_seconds": 0.469,
+      "cross_encoder_model": "qwen3-rerank",
+      "top5_cross_encoder": [
+        {
+          "page": 7,
+          "rerank_score": 0.874
+        },
+        {
+          "page": 7,
+          "rerank_score": 0.7397
+        },
+        {
+          "page": 6,
+          "rerank_score": 0.5298
+        },
+        {
+          "page": 8,
+          "rerank_score": 0.4567
+        },
+        {
+          "page": 8,
+          "rerank_score": 0.4555
+        }
+      ]
+    },
+    {
+      "query": "Which convolutional baselines are compared against?",
+      "gold_pages": [
+        2,
+        8
+      ],
+      "keyword": {
+        "recall@5": 1,
+        "recall@10": 1,
+        "mrr": 0.25,
+        "nDCG@5": 0.2641
+      },
+      "cross_encoder": {
+        "recall@5": 1,
+        "recall@10": 1,
+        "mrr": 0.5,
+        "nDCG@5": 0.3869
+      },
+      "keyword_seconds": 0.0,
+      "cross_encoder_seconds": 0.458,
+      "cross_encoder_model": "qwen3-rerank",
+      "top5_cross_encoder": [
+        {
+          "page": 1,
+          "rerank_score": 0.5834
+        },
+        {
+          "page": 2,
+          "rerank_score": 0.5333
+        },
+        {
+          "page": 2,
+          "rerank_score": 0.5151
+        },
+        {
+          "page": 7,
+          "rerank_score": 0.5083
+        },
+        {
+          "page": 7,
+          "rerank_score": 0.5034
+        }
+      ]
+    },
+    {
+      "query": "What is residual dropout?",
+      "gold_pages": [
+        8
+      ],
+      "keyword": {
+        "recall@5": 1,
+        "recall@10": 1,
+        "mrr": 1.0,
+        "nDCG@5": 1.0
+      },
+      "cross_encoder": {
+        "recall@5": 1,
+        "recall@10": 1,
+        "mrr": 1.0,
+        "nDCG@5": 1.0
+      },
+      "keyword_seconds": 0.0,
+      "cross_encoder_seconds": 0.48,
+      "cross_encoder_model": "qwen3-rerank",
+      "top5_cross_encoder": [
+        {
+          "page": 8,
+          "rerank_score": 0.8289
+        },
+        {
+          "page": 9,
+          "rerank_score": 0.7087
+        },
+        {
+          "page": 3,
+          "rerank_score": 0.5625
+        },
+        {
+          "page": 9,
+          "rerank_score": 0.5523
+        },
+        {
+          "page": 3,
+          "rerank_score": 0.5202
+        }
+      ]
+    }
+  ]
+}

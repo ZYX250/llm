@@ -14,6 +14,7 @@ import re
 import critic
 import llm
 import planner
+import semantic_verify
 import verify
 from tool_schemas import REACT_TOOLS
 
@@ -73,6 +74,10 @@ PLAN_SYSTEM = (
     "工具结果来自已入库论文、引用图谱、arXiv 检索等，必须严格依据它们回答，不得编造。"
     "涉及事实、数值、结论时，在句末用 [n] 标注对应的工具结果编号；"
     "如果结果不足以回答，请明确说明证据不足。回答最后说明可以去哪个模块查看或继续操作。"
+    "补充约束：只能复述工具结果里明确出现的事实；不要补充工具结果之外的作者、年份、会议、"
+    "venue、发表状态或实验数据，也不要纠正/猜测工具结果里的元数据。若某个工具结果自身包含"
+    " [1][2] 等内部编号，这些不是本次工具结果编号，禁止原样复用；最终 [n] 只能对应工具结果"
+    "列表 1..N。"
 )
 
 _CITE_RE = re.compile(r"\[\d+\]")
@@ -103,6 +108,8 @@ def _critic_result(answer, observations, plan):
     hits = [{"title": "工具 %s 结果" % o["tool"], "page": 0, "text": o["text"]}
             for o in observations]
     v = verify.verify_answer(answer, hits)
+    if v.get("status") != "fail":
+        v = semantic_verify.merge_verdict(v, semantic_verify.verify_semantic(answer, hits))
     c = critic.critique(answer, hits, plan=plan, verify_result=v)
     return v, c
 
@@ -219,13 +226,29 @@ class AgentStateMachine:
 
     # ---------------- ReAct：模型自主 Function Calling ----------------
     REACT_SYSTEM = (
-        "你是「科研助手 Agent」，可以调用工具完成用户任务。必须遵守：\n"
-        "1. 需要论文原文/文献库/图谱/arXiv 检索等外部信息时，直接调用相应工具；可一次调用多个。\n"
-        "2. 拿到工具结果后先判断是否足够：不足可继续调用工具（例如先检索再问答），足够则给出最终回答，不要再调用工具。\n"
-        "3. 最终回答必须严格依据工具结果，禁止编造；涉及事实/数值/结论时，用 [n] 标注对应第 n 个工具结果"
-        "（按工具调用顺序编号），多个结果写 [1][2]。\n"
-        "4. 工具结果不足或调用失败时，明确说明证据不足或失败原因，不要猜测。\n"
-        "5. 用中文回答，简洁、有条理；最后可提示用户去对应模块查看。"
+        "你是「科研助手 Agent」，必须优先调用工具完成科研任务。规则：\n"
+        "1. 只要任务涉及已入库论文的事实/实验设置/超参数/指标/创新点、多论文对比、文献库、"
+        "引用图谱/综述、arXiv 检索/追踪、去重、论文框架/绘图/CSV、翻译/润色/双语阅读，就必须先"
+        "调用对应工具，不得直接凭记忆回答；只有不需要外部证据的寒暄才可直接回复。\n"
+        "2. 工具选择：论文内容/实验设置/指标/创新点/多论文对比 → rag_qa；领域综述/引用图谱/"
+        "论文继承与影响关系 → graph_review；检索 arXiv → arxiv_search；重复/版本检测 → dedup；"
+        "列论文/翻译/润色/双语阅读 → read_translate；论文框架/绘图脚本/CSV 可视化 → "
+        "writing_copilot；仅当用户明确要求下载/入库时才用 ingest_papers；旧 idea 校验 → "
+        "validate_ideas。\n"
+        "3. 对比两篇论文的继承/引用关系：先 rag_qa，再 graph_review。\n"
+        "4. 用户说「这篇论文/本文/该研究」时，默认指文献库中已入库论文，直接调用 rag_qa 检索，"
+        "不要反问论文标题/编号；用户要求翻译或润色但未给出原文时，先调用 read_translate 列出"
+        "可处理论文。\n"
+        "5. 不要重复调用同一工具；最多调用 4 轮；工具结果足够后立即总结并停止调用。\n"
+        "6. 最终回答必须严格依据工具结果，禁止编造；涉及事实/数值/结论时，用 [n] 标注第 n 个"
+        "工具结果（按工具调用顺序编号），多个结果写 [1][2]。工具结果不足或调用失败时明确说明，"
+        "不要猜测。\n"
+        "7. 用中文回答，简洁、有条理；最后可提示用户去对应模块查看。"
+    )
+
+    CHAT_ONLY_RE = re.compile(
+        r"^(?:你好|您好|hi|hello|hey|谢谢|再见|你是谁|你能做什么|介绍一下你自己)[!！。.\s]*$",
+        re.I,
     )
 
     def _react_enabled(self):
@@ -234,6 +257,12 @@ class AgentStateMachine:
         if os.getenv("AGENT_REACT", "1").strip() in ("0", "false", "False"):
             return False
         return bool(llm.API_KEY)
+
+    def _force_tool_first(self):
+        """研究类请求第一轮强制至少调用一个工具，避免 ReAct 凭记忆直接作答。"""
+        if os.getenv("AGENT_FORCE_TOOLS", "1").strip() in ("0", "false", "False"):
+            return False
+        return not bool(self.CHAT_ONLY_RE.match((self.query or "").strip()))
 
     def _react_messages(self):
         msgs = [{"role": "system", "content": self.REACT_SYSTEM}]
@@ -273,7 +302,11 @@ class AgentStateMachine:
         self._react_draft = ""
         executing = False
         for round_no in range(1, self.MAX_REACT_STEPS + 1):
-            resp = llm.chat_message(messages, tools=REACT_TOOLS, temperature=0.2)
+            force = round_no == 1 and self._force_tool_first()
+            resp = llm.chat_message(
+                messages, tools=REACT_TOOLS, temperature=0.2,
+                tool_choice="required" if force else "auto",
+            )
             if isinstance(resp, str):
                 resp = {"content": resp}
             tcs = list((resp or {}).get("tool_calls") or [])

@@ -41,7 +41,7 @@
           <li v-for="(f,i) in graph.filtered_cites.slice(0,6)" :key="i" class="filtered-cite">{{ f.matched_title }}</li>
         </ul>
         <h4>💡 图例</h4>
-        <p class="legend"><i class="lg-cite"></i>实线=引用关系　<i class="lg-ver"></i>虚线=同源版本（同一 arXiv 编号或标题高度相似）<br/>节点=论文 · 金色=基石 / 蓝色=衍生 / 灰蓝=其他 · 圆圈大小=PageRank；悬停看年份/会议/中介中心性，拖动可调整布局，滚轮缩放</p>
+        <p class="legend"><i class="lg-cite"></i>实线=引用关系&nbsp;<i class="lg-ver"></i>虚线=同源版本（同一 arXiv 编号或标题高度相似）<br/>节点=论文 · 金色=基石 / 蓝色=衍生 / 灰蓝=其他 · 圆圈大小=PageRank；悬停看年份/会议/中介中心性，拖动可调整布局，滚轮缩放</p>
       </div>
     </div>
     <div class="empty" v-if="!graph.nodes.length">上传 ≥2 篇有引用关系的论文后可生成引用图谱</div>
@@ -61,7 +61,7 @@ export default defineComponent({
   name: 'GraphView',
   data() {
     return {
-      graph: { nodes: [] as any[], links: [] as any[], cornerstone: [] as any[], derivative: [] as any[], stats: {}, filtered_cites: [] as any[] },
+      graph: { nodes: [] as any[], links: [] as any[], cornerstone: [] as any[], derivative: [] as any[], stats: {} as Record<string, any>, filtered_cites: [] as any[] },
       summaryText: '', futureText: '',
     }
   },

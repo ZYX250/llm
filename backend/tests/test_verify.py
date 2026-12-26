@@ -75,3 +75,14 @@ def test_declared_insufficiency_is_not_hallucination():
 def test_finalize_answer_rewrites_on_fail():
     v = verify.verify_answer("该模型共有 12 层 [1]。", HITS)
     assert verify.finalize_answer("该模型共有 12 层 [1]。", v) == verify.REFUSAL_TEXT
+
+
+def test_finalize_uses_custom_refusal():
+    v = {"status": "fail", "refusal": "语义核验拒答"}
+    assert verify.finalize_answer("原答案", v) == "语义核验拒答"
+
+
+def test_arxiv_ids_dates_and_enumeration_are_exempt():
+    ans = "该文 arXiv:2201.00978v2 于 2022-04-07 发布 [1]；1. 第一条 2. 第二条。"
+    v = verify.verify_answer(ans, HITS)
+    assert v["status"] == "pass"

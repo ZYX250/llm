@@ -56,7 +56,7 @@ IDEA_STOPWORDS = {
 
 def _idea_terms(value, max_terms):
     """从关键词列表或自由文本中提取检索词（小写、去停用词、去重）。"""
-    if isinstance(value, (list, tuple)):
+    if isinstance(value, list | tuple):
         text = " ".join(str(x) for x in value)
     else:
         text = str(value or "")

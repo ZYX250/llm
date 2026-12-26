@@ -5,9 +5,11 @@
 
 ## 技术栈
 - **后端**：Python + FastAPI，模块化设计（LLM 封装 / PDF 解析 / 混合检索 RAG / 图算法 / 数据可视化 / arXiv 检索 / 领域追踪 / GitHub 校验 / Agent ReAct 编排）
-- **前端**：Vue 3 + Vite + **TypeScript**（`lang="ts"` 组件 + `.ts` 共享模块）+ ECharts（本地化，离线可用）+ PDF.js（原版 PDF 渲染，连续滚动按需渲染）+ KaTeX（公式）
-- **Agent**：OpenAI 兼容 **Function Calling**（`llm.chat_message(tools=…)`）+ 多轮 ReAct 动态规划（观察工具结果后继续调用或收敛），无 API Key / 异常时自动回退固定 Planner→Executor 流程
-- **大模型**：阿里云百炼 DashScope（通义千问 qwen-plus + text-embedding-v3）
+- **检索/重排**：TF-IDF + DashScope Dense + RRF 定序；**真实 cross-encoder `qwen3-rerank`**（DashScope API，失败/无 Key 自动降级关键词重排）
+- **抗幻觉**：引用白名单 + 逐句数值回查 + **语义级核验（LLM-as-judge）**；带 `[n]` 的句子逐条判断“支持/无依据/矛盾”，矛盾或严格模式下的无依据会拒答；无 Key 时自动跳过
+- **前端**：Vue 3 + Vite + **TypeScript**（`lang="ts"` 组件 + `.ts` 共享模块）+ ECharts（本地化）+ PDF.js（原版 PDF 渲染，连续滚动按需渲染）+ **本地化 KaTeX**；`vue-tsc` 类型检查 + ESLint
+- **Agent**：OpenAI 兼容 **Function Calling**（`llm.chat_message(tools=…)`）+ 多轮 ReAct 动态规划（研究类请求首轮 `tool_choice=required`，观察工具结果后继续调用或收敛），无 API Key / 异常时自动回退固定 Planner→Executor 流程
+- **大模型**：阿里云百炼 DashScope（通义千问 qwen-plus + text-embedding-v3 + qwen3-rerank）
 
 ## 目录结构
 ```
@@ -17,8 +19,8 @@ llm_competition/
 ├── deploy_server.sh     # 可选：云服务器(Ubuntu)一键部署：nginx 反代 + systemd 自启
 ├── deploy_demo.ps1      # 本地 Windows 一键演示（含 ngrok 隧道，适合现场答辩）
 ├── README.md
-├── docs/                # TECHNICAL / EVALUATION / RELATED_WORK / DEFENSE / INNOVATION / VIDEO_SCRIPT
-├── doc/                 # 技术文档 v4（PDF 29 页）：Technical_Document.pdf（主文档）+ Technical_Document_v4.docx/.md；v3 归档为 Technical_Document_v3.pdf/.docx
+├── docs/                # TECHNICAL / EVALUATION / RELATED_WORK / DEFENSE / INNOVATION / VIDEO_SCRIPT / USER_STUDY_PROTOCOL
+├── doc/                 # 技术文档 v4（PDF 30 页）：Technical_Document.pdf（主文档）+ Technical_Document_v4.docx/.md；v3 归档为 Technical_Document_v3.pdf/.docx
 ├── backend/
 │   ├── main.py            # FastAPI 应用与全部路由（含持久化/异步解析/Agent多步）
 │   ├── llm.py             # 大模型封装（含磁盘结果缓存）
@@ -34,10 +36,11 @@ llm_competition/
 │   ├── agent.py           # ReAct Function Calling 多轮循环 + Planner→Executor→Writer→Critic 状态机，token 流式
 │   ├── planner.py         # 任务规划（规则 / LLM JSON，参数化步骤）
 │   ├── critic.py          # 最终回答校验（引用 / 数值 / 目标覆盖）
-│   ├── rerank.py          # 两阶段检索重排（离线关键词兜底，预留 cross-encoder）
+│   ├── rerank.py          # 两阶段检索重排（qwen3-rerank cross-encoder，关键词兜底）
 │   ├── requirements.txt
 │   ├── verify.py          # 抗幻觉程序判定（引用白名单 + 逐句数值回查 + 拒答）
-│   ├── tests/             # pytest：113 条（解析 / 检索 / 版本 / Agent / Critic / 端点 / 评审只读等）
+│   ├── semantic_verify.py # 语义级抗幻觉（LLM 裁判；带引用句子→支持/无依据/矛盾）
+│   ├── tests/             # pytest：124 条（解析 / 检索 / 版本 / Agent / Critic / 端点 / 评审只读等）
 │   ├── eval/              # qa_set / critic_cases / agent_tasks 与离线评测脚本
 │   ├── .env               # 配置 DASHSCOPE_API_KEY（必需，从 .env.example 复制）
 │   └── papers/            # 论文落盘目录（parse.json + meta.json 持久化）
@@ -52,7 +55,8 @@ llm_competition/
     ├── tsconfig.json      # TypeScript 配置（组件脚本为 lang="ts"）
     ├── vite.config.js     # /api 代理到 8000
     ├── public/echarts.min.js  # ECharts 本地化（离线可用）
-    └── index.html         # 引用本地 ECharts + CDN KaTeX（渲染公式）
+├── public/katex/          # KaTeX 0.16.9 本地化（CSS/JS/字体；不再依赖 CDN）
+    └── index.html         # 引用本地 ECharts 与本地 KaTeX（渲染公式）
 ```
 
 ## Docker 一键部署（评审环境推荐）
@@ -67,7 +71,7 @@ docker compose up --build
 - 数据持久化在 `backend/papers/` 与 `backend/.cache/`（挂载卷），重启不丢文献库
 - 健康检查：`GET http://localhost:8000/` 返回 `{"status":"running", ...}`
 
-CI（GitHub Actions）：`.github/workflows/ci.yml` 跑 ruff + pytest + 离线评测（检索/校验/Agent）+ 前端 build；后端开发依赖见 `backend/requirements-dev.txt`，代码规范见 `backend/.ruff.toml`。
+CI（GitHub Actions）：`.github/workflows/ci.yml` 跑 ruff + pytest + 离线评测（检索/校验/Agent）+ 前端 `vue-tsc` / ESLint / build；后端开发依赖见 `backend/requirements-dev.txt`，代码规范见 `backend/.ruff.toml`。
 
 ## 启动步骤
 
@@ -77,6 +81,8 @@ copy backend\.env.example backend\.env
 ```
 然后编辑 `backend\.env`，把 `DASHSCOPE_API_KEY=` 后面填上百炼 API Key。
 `.env` 已被 `.gitignore` 排除，既不进仓库、也不进打包 ZIP。
+
+> 可选增强（默认开启，需 API Key）：`RERANK_MODEL`（默认 `qwen3-rerank`；设空可关闭 cross-encoder）、`SEMANTIC_VERIFY`（默认 `1`，语义核验 LLM 裁判）、`SEMANTIC_STRICT`（默认 `1`，unsupported 是否拒答）、`SEMANTIC_VERIFY_MODEL`（默认同对话模型）。无 Key/失败时自动降级，不影响主链路。
 
 ### 方式一：一键启动（推荐）
 ```cmd
@@ -153,10 +159,12 @@ npm run dev
 - **向量库持久化**：论文解析结果与元数据落盘到 `backend/papers/*.json`，重启自动恢复，不丢失文献库与图谱。
 - **LLM 结果缓存**：`llm.py` 内置磁盘缓存（默认 7 天 TTL），重复问题/翻译直接命中，省 token、提速、防抖。
 - **长 PDF 异步解析**：上传即返回，后台线程解析，前端实时进度条；541 页长文档不再阻塞接口。
-- **Agent ReAct + Function Calling**：有 API Key 时模型通过 `tools` schema 自主发起多轮 `tool_calls`，观察工具结果后继续调用或收敛；Executor/Writer/Critic 状态迁移与最终回答 token 流式通过 SSE 推送。无 API Key 或异常时自动回退固定 Planner→Executor 流程，保证离线可用与测试可复现。
+- **Agent ReAct + Function Calling**：有 API Key 时默认走 ReAct（研究类请求首轮 `tool_choice=required`，强制先调工具；模型观察结果后继续调用或收敛），Executor/Writer/Critic 状态迁移与最终回答 token 流式通过 SSE 推送。无 API Key 或异常时自动回退固定 Planner→Executor 流程，保证离线可用与测试可复现。
 - **模块四/五闭环**：论文名/参考文献自动入 arXiv 下载入库；后台线程定时追踪主题并落盘收件箱；GitHub REST API 真实校验仓库；图谱按正文 `[n]` 出现次数剔除应付式引用；Future Work 用「后续论文时间线 + embedding/词集合相似度」程序化判定是否已被解决，而非仅靠 prompt。
-- **抗幻觉增强**：QA 系统提示加入护栏（禁止臆造、证据不足明确说明、区分事实与推测）；返回命中**置信度分级**（高/中/低）与原文锚点。
-- **ECharts 本地化**：图表库下载到本地，离线也能生成引用图谱。
+- **真实 cross-encoder 重排**：`rerank.py` 调用 DashScope `qwen3-rerank`（与关键词重排相同的输入对比：MRR 0.8819→0.9167、nDCG@5 0.8275→0.8485），失败/无 Key 自动降级关键词排序；环境变量 `RERANK_MODEL` 可切换。
+- **语义级抗幻觉**：在引用/数值硬校验之外，新增 `semantic_verify.py`（LLM 裁判）——对带 `[n]` 的句子逐条判断支持/无依据/矛盾；矛盾与严格模式下的无依据触发拒答，无 Key 自动跳过。与程序校验共用审计字段和 Critic 反馈。
+- **抗幻觉增强**：QA 系统提示加入护栏（禁止臆造、证据不足明确说明、区分事实与推测）；返回命中**置信度分级**（高/中/低）、原文锚点与“程序+语义”双层校验明细。
+- **ECharts 与 KaTeX 本地化**：图表库与 KaTeX 0.16.9（CSS/JS/字体）均下载到本地，离线也能生成引用图谱和渲染公式。
 
 ## 官方测试数据集
 将赛题提供的 `pdf/` 目录下文件通过「文献库」上传即可，重点覆盖：
@@ -167,18 +175,20 @@ npm run dev
 `pdf/` 与 `baseline/` 保留在 GitHub 仓库用于复现与证据核验，不进入提交 ZIP（`pack.ps1` 已排除）。
 
 ## 验证要点（对应评审）
-- **Agent/工作流（35%）**：`/agent/chat` 与 `/agent/chat/stream` 默认走 **ReAct Function Calling**（`llm.chat_message(tools=…)`，模型可多轮调用 `rag_qa / arxiv_search / ingest_papers / graph_review / validate_ideas / writing_copilot` 等工具，观察结果后继续规划或收敛）；无 API Key 时回退 PlannerAgent→ExecutorAgent→WriterAgent→CriticAgent 状态机（共享黑板、显式 state 事件、Critic 失败触发修订）；会话记忆落盘
-- **抗幻觉 RAG**：混合检索（RRF 融合定序）+ 回答带 `[1][2]` 引用编号 + **程序判定层**（引用越界判 fail、数值无出处判 fail、误引判 warn）+ 置信度分级
+- **Agent/工作流（35%）**：`/agent/chat` 与 `/agent/chat/stream` 默认走 **ReAct Function Calling**（`llm.chat_message(tools=…)`，研究类请求首轮 `tool_choice=required`；模型可多轮调用 `rag_qa / arxiv_search / ingest_papers / graph_review / validate_ideas / writing_copilot` 等工具，观察结果后继续规划或收敛）；无 API Key 时回退 PlannerAgent→ExecutorAgent→WriterAgent→CriticAgent 状态机（共享黑板、显式 state 事件、Critic 失败触发修订）；会话记忆落盘
+- **抗幻觉 RAG**：混合检索（RRF 融合定序）+ 回答带 `[1][2]` 引用编号 + **程序判定层**（引用越界判 fail、数值无出处判 fail、误引判 warn）+ **语义核验层**（LLM judge：支持/无依据/矛盾；严格模式拒答）+ 置信度分级
+- **检索重排**：真实 qwen3-rerank cross-encoder；在 12 题 v7 召回集上从关键词重排 MRR 0.8819→0.9167、nDCG@5 0.8275→0.8485；API 失败/无 Key 自动降级
+- **回答级对照（pilot）**：普通 RAG → Guard 后程序化 fail 33.3%→25.0%、语义支持率 0.7727→0.8929；Guard+verify 拒答 5/12，保留答案均命中 gold span；报告 `eval/answer_eval_report.json`
 - **多模态解析**：扫描件自动 OCR、标题树、公式（数学字体启发式）、表格、参考文献，长文档异步解析；阅读页用 KaTeX 渲染公式、HTML 表格原样展示
 - **阅读交互**：正文 `[n]` 点击弹出参考文献并在侧栏定位；参考文献列表点击回跳正文引用页并高亮；中英双栏比例联动滚动；连续滚动 + PDF 按需懒加载
-- **工程可复现**：模块化解耦（后端 17 个模块 / 前端 10 个组件 + TS 共享模块）、requirements.txt、磁盘持久化、结果缓存、本地 ECharts、**113 条 pytest**
+- **工程可复现**：模块化解耦（后端 21 个模块 / 前端 10 个组件 + TS 共享模块）、requirements.txt、磁盘持久化、结果缓存、本地 ECharts + 本地 KaTeX、前端 `vue-tsc`/ESLint、**124 条 pytest**
 ## 运行测试与打包
 
 ```cmd
 cd backend
 .venv\Scripts\python.exe -m pytest tests -q
 ```
-预期 `113 passed`，覆盖解析质量、语义去重、RRF 检索、版本 diff、Future Work、rerank、Planner/Critic、Agent 状态机与 token 流式、**ReAct Function Calling 多轮循环**、评审只读端点、引用图谱、**引用含金量过滤**、**自动入库/正文引用定位**、**GitHub 校验**、**arXiv 追踪**、**旧 idea 校验**与抗幻觉引用校验。
+预期 `124 passed`，覆盖解析质量、语义去重、RRF 检索、版本 diff、Future Work、rerank、Planner/Critic、Agent 状态机与 token 流式、**ReAct Function Calling 多轮循环**、评审只读端点、引用图谱、**引用含金量过滤**、**自动入库/正文引用定位**、**GitHub 校验**、**arXiv 追踪**、**旧 idea 校验**与抗幻觉引用校验。
 
 测试优先读取仓库 `pdf/` 下的官方测试集，CI 无需本地 `backend/papers` 也能跑通。
 
@@ -187,13 +197,14 @@ Agent 任务成功率评测：
 cd backend
 .venv\Scripts\python.exe eval\agent_eval.py
 ```
-离线规则规划 `task_success_rate` 1.0（12/12，多步任务 2/2，平均计划 1.17 步）；`--live` 走真实 API 的 AgentStateMachine，2026-12-18 实测 12/12 成功、2/2 多步、平均初始计划 **1.75 步**，Critic 9 pass / 3 warn / 0 fail，报告见 `backend/eval/agent_eval_report_live.json`。**注：该 12/12 为固定规划路径历史结果，当前默认 ReAct Function Calling 路径的 live 评测需联网重跑。**
+离线规则规划 `task_success_rate` 1.0（12/12，多步任务 2/2，平均计划 1.17 步）；`--live` 最新实测（2026-12-26，默认 **ReAct Function Calling**，12/12 `plan_source=react`）为 **8/12 成功、工具召回/顺序 12/12、2 个多步任务 1/2、平均 1.25 步**；剩余失败集中在 Critic/语义核验对最终回答的拒答，而非工具选择。固定 Planner 路径历史 12/12 报告归档为 `backend/eval/agent_eval_report_live_planner.json`；当前报告见 `backend/eval/agent_eval_report_live.json`。
 
 ## 评测与学术证据
 
-- `docs/EVALUATION.md`：研究问题、数据集、指标、效度威胁；含 rerank 消融（MRR 0.7736→0.8819）、46 条程序化校验基准、Agent 线上 12/12（平均 1.75 步）与离线回退、已知盲区。
+- `docs/EVALUATION.md`：研究问题、数据集、指标、效度威胁；含 rerank 消融（离线关键词 MRR 0.7736→0.8819；真实 cross-encoder 0.8819→0.9167）、46 条程序化校验基准、ReAct live 结果、回答级对照实验、已知盲区。
 - `docs/RELATED_WORK.md`：与 Self-RAG / CRAG / CoVe / ALCE / GraphRAG / PaperQA2 等工作的关系与差异化主张。
-- 复现命令：`python eval/run_eval.py`、`python eval/critic_eval.py`、`python eval/agent_eval.py`。
+- `docs/USER_STUDY_PROTOCOL.md`：5–10 人用户研究方案（任务、SUS/NASA-TLX、知情同意、记录表）；当前为待执行方案，不虚构结果。
+- 复现命令：`python eval/run_eval.py`、`python eval/rerank_eval.py`、`python eval/critic_eval.py`、`python eval/agent_eval.py`（live 加 `--live`）、`python eval/answer_eval.py`。
 
 打提交包（自动排除 `.env`、`.venv`、`node_modules`、`.cache`、`chroma_db`、`papers`、`dist`、`pdf`、`baseline`、`*_old*`、`ngrok.exe`；打包后会回读 ZIP 做泄漏检查，命中敏感文件即报错并删除产物）：
 ```powershell

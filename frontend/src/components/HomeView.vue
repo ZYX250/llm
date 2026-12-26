@@ -57,12 +57,12 @@
         <div class="msg" :class="m.role" v-for="(m, i) in agentMsgs" :key="i">
           <div v-if="m.role === 'assistant' && m.plan && m.plan.steps && m.plan.steps.length" class="plan-box">
             <span class="plan-title">🧭 计划</span>
-            <span v-for="(s, si) in m.plan.steps" :key="si" class="plan-step">{{ si + 1 }}. {{ s.tool }}</span>
+            <span v-for="(s, si) in m.plan.steps" :key="si" class="plan-step">{{ Number(si) + 1 }}. {{ s.tool }}</span>
           </div>
           <div v-if="m.role === 'assistant' && m.steps && m.steps.length" class="agent-steps">
             <span v-for="(s, si) in m.steps" :key="si" class="astp">
-              <span class="astp-n">{{ si + 1 }}</span>{{ s.action }}
-              <span v-if="si < m.steps.length - 1" class="astp-arrow">→</span>
+              <span class="astp-n">{{ Number(si) + 1 }}</span>{{ s.action }}
+              <span v-if="Number(si) < m.steps.length - 1" class="astp-arrow">→</span>
             </span>
           </div>
           <div class="bubble">
@@ -128,7 +128,7 @@ export default defineComponent({
         arxiv_search: 'search', graph_review: 'graph', writing_copilot: 'write',
         ingest_papers: 'library', validate_ideas: 'insight',
       },
-      _timer: 0 as any,
+      timer: 0 as any,
     }
   },
   computed: {
@@ -289,8 +289,8 @@ export default defineComponent({
     loadPapers()
     api('/graph').then((r: any) => { this.graphCount = (r.nodes || []).length }).catch(() => {})
     const tick = () => { this.nowTime = new Date().toTimeString().slice(0, 8) }
-    tick(); this._timer = setInterval(tick, 1000)
+    tick(); this.timer = setInterval(tick, 1000)
   },
-  beforeUnmount() { clearInterval(this._timer) },
+  beforeUnmount() { clearInterval(this.timer) },
 })
 </script>

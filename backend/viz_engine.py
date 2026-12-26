@@ -142,7 +142,7 @@ def make_tikz(text, x_col=None, y_col=None, kind="line", max_rows=60):
     xs = ["{%s}" % _tex_escape(v) if "," in v else _tex_escape(v)
           for v in df[xc].astype(str).tolist()]
     coords = []
-    for xv, yv in zip(xs, df[yc].tolist()):
+    for xv, yv in zip(xs, df[yc].tolist(), strict=False):
         try:
             num = float(yv)
         except (TypeError, ValueError):

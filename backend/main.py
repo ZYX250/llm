@@ -32,6 +32,7 @@ import llm
 import pdf_parser
 import planner
 import rerank
+import semantic_verify
 import tracker
 import vectorstore
 import verify
@@ -762,6 +763,17 @@ def _expand_retrieval(query, scope=None, top_k=6):
     return rerank.rerank(query, hits, top_n=top_k)
 
 
+def _verify_answer_full(raw, hits):
+    """程序化校验 + 语义级核验；语义核验异常/关闭时自动降级。"""
+    v = verify.verify_answer(raw, hits)
+    if v.get("status") == "fail":
+        v["semantic"] = {"status": "skipped", "ok": True, "checked": False,
+                         "reason": "程序化校验已经判 fail，跳过语义核验"}
+        return v
+    sem = semantic_verify.verify_semantic(raw, hits)
+    return semantic_verify.merge_verdict(v, sem)
+
+
 @app.post("/qa")
 def qa(body: QABody):
     """同步问答：检索 → 拼编号上下文 → 生成 → 程序校验 → 分级。
@@ -779,7 +791,7 @@ def qa(body: QABody):
     ctx = verify.build_context(hits)
     prompt = GUARD_PROMPT + f"【原文片段】\n{ctx}\n\n【问题】{body.query}"
     raw = llm.chat([{"role": "user", "content": prompt}], temperature=0.2)
-    v = verify.verify_answer(raw, hits)
+    v = _verify_answer_full(raw, hits)
     answer = verify.finalize_answer(raw, v)
     crit = critic.critique(raw, hits, verify_result=v)
     conf = _confidence(hits[0]["score"], len(hits), v["status"] != "fail")
@@ -817,12 +829,13 @@ async def qa_stream(body: QABody):
             buf.append(piece)
             yield "data: " + json.dumps({"delta": piece}, ensure_ascii=False) + "\n\n"
         answer = "".join(buf)
-        v = verify.verify_answer(answer, hits)
+        v = _verify_answer_full(answer, hits)
         crit = critic.critique(answer, hits, verify_result=v)
         if v["status"] == "fail":
             # 校验不通过：replace=True，前端据此用拒答文案覆盖已上屏的正文
             yield "data: " + json.dumps({"verify": v, "critic": crit, "replace": True,
-                                         "delta": verify.REFUSAL_TEXT, "confidence": "低"},
+                                         "delta": v.get("refusal") or verify.REFUSAL_TEXT,
+                                         "confidence": "低"},
                                         ensure_ascii=False) + "\n\n"
         else:
             yield "data: " + json.dumps({"verify": v, "critic": crit}, ensure_ascii=False) + "\n\n"
@@ -1538,6 +1551,17 @@ def reviewer_info(_ok: None = Depends(require_reviewer)):
             "number_audit": "逐句把数值与所引片段的数值集合比对；全库无出处判 fail，仅在别的片段出现判 warn",
             "levels": ["pass", "warn", "fail"],
         },
+        "rerank": {
+            "model": rerank.active_model(),
+            "cross_encoder_enabled": rerank.cross_encoder_available(),
+        },
+        "semantic_verify": {
+            "enabled": semantic_verify.enabled(),
+            "strict": semantic_verify.strict(),
+            "judge_model": (
+                os.getenv("SEMANTIC_VERIFY_MODEL", "").strip() or llm.CHAT_MODEL
+            ),
+        },
         "library": [
             {"id": pid, "title": p["title"], "chunks": len(p["chunks"])}
             # list() 先把快照取出来：上传线程正在 insert 时直接遍历 items() 会抛
@@ -1569,7 +1593,7 @@ def reviewer_qa(query: str = Query(..., description="问题"),
         return {"ok": True, "hits": [], "verify": {"status": "pass", "reason": "未检索到片段"}}
     prompt = GUARD_PROMPT + f"【原文片段】\n{verify.build_context(hits)}\n\n【问题】{query}"
     raw = llm.chat([{"role": "user", "content": prompt}], temperature=0.2)
-    v = verify.verify_answer(raw, hits)
+    v = _verify_answer_full(raw, hits)
     return {
         "ok": True,
         "raw_answer": raw,

@@ -21,6 +21,12 @@
 
 ```bash
 npm install
-npm run dev      # http://localhost:5173（/api 代理到后端 8000）
-npm run build    # 产物在 dist/
+npm run dev        # http://localhost:5173（/api 代理到后端 8000）
+npm run typecheck  # vue-tsc --noEmit
+npm run lint       # ESLint（flat config）
+npm run build      # 产物在 dist/
 ```
+
+- 公式：KaTeX 0.16.9 已本地化到 `public/katex/`（CSS/JS/字体），不依赖 CDN。
+- 工程化：`src/vite-env.d.ts` 引入 Vite 类型；`eslint.config.js` 使用 `@eslint/js` + `typescript-eslint` + `eslint-plugin-vue`；CI 执行 typecheck/lint/build。
+- 当前无前端单元测试；Playwright 冒烟脚本未接入 CI。

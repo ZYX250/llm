@@ -14,9 +14,14 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 BACKEND = os.path.join(HERE, "..")
 sys.path.insert(0, BACKEND)
 
+import llm  # noqa: E402
 import pdf_parser  # noqa: E402
 import rerank  # noqa: E402
 from vectorstore import VectorStore  # noqa: E402
+
+# 本脚本声明为离线 sparse 基线：即使本机 .env 提供了 Key，也不让 dense 参与，
+# 否则相同命令会因环境不同得到不同指标，CI 与本地不可比。
+llm.API_KEY = None
 
 V7 = os.path.join(BACKEND, "..", "pdf", "1706.03762v7.pdf")
 if not os.path.exists(V7):
@@ -89,7 +94,8 @@ def main():
             rows.append({"query": item["query"], "resolvable": False, "gold_pages": []})
             continue
         base_hits = vs.search(item["query"], top_k=10)
-        rr_hits = rerank.rerank(item["query"], base_hits, top_n=10)
+        # 该报告是 CI 可复现的离线基线：显式关闭 API cross-encoder，使用关键词重排。
+        rr_hits = rerank.rerank(item["query"], base_hits, top_n=10, use_cross_encoder=False)
         rows.append({
             "query": item["query"],
             "resolvable": True,
@@ -116,7 +122,7 @@ def main():
         "with_rerank": with_metrics,
         "without_rerank": without_metrics,
         "delta": {k: round(with_metrics[k] - without_metrics[k], 4) for k in with_metrics},
-        "rerank_model": rerank.RERANK_MODEL or "offline-keyword",
+        "rerank_model": "offline-keyword",
         "rows": rows,
     }
     os.makedirs(HERE, exist_ok=True)

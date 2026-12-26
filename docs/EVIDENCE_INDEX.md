@@ -32,18 +32,19 @@
 
 | 证据 | 路径 |
 |---|---|
-| 113 条 pytest（22 个测试文件） | `backend/tests/`；运行 `cd backend && python -m pytest tests -q` |
-| 检索 / 校验 / Agent 三套评测与报告 | `backend/eval/`（3 个脚本、4 份 JSON 报告、3 个数据集） |
-| CI 全链路 | `.github/workflows/ci.yml`（ruff → pytest → 离线评测 → 前端 build） |
+| 124 条 pytest（23 个测试文件，`tests/conftest.py` 默认关闭外部 API） | `backend/tests/`；运行 `cd backend && python -m pytest tests -q` |
+| 检索 / cross-encoder / 校验 / Agent / 回答级对照 / 性能评测与报告 | `backend/eval/`（`run_eval.py`、`rerank_eval.py`、`critic_eval.py`、`agent_eval.py`、`answer_eval.py`、`bench_perf.py` 等） |
+| CI 全链路 | `.github/workflows/ci.yml`（ruff → pytest → 离线评测 → 前端 typecheck/lint/build） |
 | 评测协议、局限与效度威胁 | `docs/EVALUATION.md`（§2 数据、§5 局限、§6 效度威胁）、`VERIFY.md` |
 | 性能基准（可复跑） | `backend/eval/bench_perf.py` + `bench_perf_report.json`、`docs/PERFORMANCE.md`（541 页长书实测、20/50/100 节点合成图计算） |
 | 现场验证清单 | `docs/VALIDATION.md`（逐条给出现场核验路径、证据位置与真实状态） |
+| 用户研究方案（待执行） | `docs/USER_STUDY_PROTOCOL.md`（任务/量表/知情同意/记录表；不虚构结果） |
 
 ## 五、口径说明（避免误读）
 
-- 线上 12/12、平均初始计划 1.75 步来自**固定 Planner 路径**的历史评测（`65d9ee7`）；当前默认路径为 ReAct（`backend/agent.py`），**该路径尚未重跑 `--live`**。现场重跑须**先备份** `agent_eval_report_live.json`（脚本会覆盖该文件，且需 API Key 与已入库论文），再执行 `python eval/agent_eval.py --live`；更轻的现场证据是展示 `/agent/chat/stream` 的 `plan_source=react` 与多轮 `step` 事件。详见 `docs/VALIDATION.md`。
-- 检索指标为单篇 v7 的 12 题 sparse-only；rerank 为离线关键词版，cross-encoder 是预留接入点（`backend/rerank.py` 的 `cross_encoder_available()`）；溯源锚点到页级；未做语义蕴含校验。
-- 解析与前端的已知边界（公式行级文本、复杂表格与扫描件空格、附录未单独结构化、无 vue-tsc/ESLint、PDF 模式无文本层、按比例联动滚动、反馈未接入排序、单用户与无业务鉴权）完整披露见 `docs/EVALUATION.md` §5–6 与 `docs/DEFENSE.md` §29；逐项现场核验路径见 `docs/VALIDATION.md`。
+- 默认 ReAct live 已于 2026-12-26 重跑：12/12 `plan_source=react`、工具召回/顺序 12/12、端到端 8/12；固定 Planner 的 12/12（平均初始计划 1.75 步）仍可在 `agent_eval_report_live_planner.json` 复核，但不能再作为默认路径成绩。现场重跑：`python eval/agent_eval.py --live --out eval/agent_eval_report_react_live.json`（会消耗 API Key，需已入库论文）。
+- 检索指标为单篇 v7 的 12 题 sparse-only；离线重排为关键词版；真实 cross-encoder 结果见 `rerank_eval_report.json`（MRR 0.8819→0.9167）。语义核验由 LLM 裁判实现，只核验带引用句子、不是独立 NLI；溯源锚点为页级。
+- 解析与前端的已知边界（公式行级文本、复杂表格与扫描件空格、附录未单独结构化、PDF 模式无文本层、按比例联动滚动、反馈未接入排序、单用户与无业务鉴权）完整披露见 `docs/EVALUATION.md` §5–6 与 `docs/DEFENSE.md` §29；类型检查/ESLint 与 KaTeX 本地化已补齐（`vue-tsc`、`eslint`、`frontend/public/katex/`）。逐项现场核验路径见 `docs/VALIDATION.md`。
 - 性能量化已补：`docs/PERFORMANCE.md` 与 `backend/eval/bench_perf_report.json`（541 页长书真实解析、合成图计算的后端耗时），但**前端渲染帧率与多文档并发压测仍缺**，不以合成数据替代。
 
 ## 六、一键复现

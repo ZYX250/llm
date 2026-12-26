@@ -134,8 +134,12 @@ def chat(messages, model=None, temperature=0.3, max_tokens=4096, json_mode=False
     return content
 
 
-def chat_message(messages, model=None, temperature=0.3, tools=None, max_tokens=4096):
-    """非流式，返回完整 assistant message（可能含 tool_calls），供 Function Calling 编排使用。不走缓存。"""
+def chat_message(messages, model=None, temperature=0.3, tools=None, max_tokens=4096,
+                 tool_choice=None):
+    """非流式，返回完整 assistant message（可能含 tool_calls），供 Function Calling 编排使用。不走缓存。
+
+    tool_choice 可为 auto / required / none；默认 auto。required 用于强制研究类请求至少调用一个工具。
+    """
     if not API_KEY:
         return {"content": "错误：.env 未配置 DASHSCOPE_API_KEY", "tool_calls": None}
     payload = {
@@ -146,7 +150,7 @@ def chat_message(messages, model=None, temperature=0.3, tools=None, max_tokens=4
     }
     if tools:
         payload["tools"] = tools
-        payload["tool_choice"] = "auto"
+        payload["tool_choice"] = tool_choice or "auto"
     r = _post_retry(CHAT_URL, payload, timeout=180)
     res = r.json()
     if "error" in res:

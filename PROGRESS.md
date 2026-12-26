@@ -3,6 +3,14 @@
 > 目标：按评分细则把作品从 ~69 分推到 90 分档。工作目录：`llm_competition/`（工作区副本，最终同步回项目）。
 > 每阶段打 git tag，回滚点：`snapshot` → `p0-done` → `p1-1` → …
 
+## 2026-12-26 最新一轮（按要求优化）
+
+- 默认 ReAct live 重跑：12/12 `plan_source=react`、工具召回/顺序 12/12、端到端 8/12；固定 Planner 12/12 历史归档。
+- 真实 cross-encoder：qwen3-rerank 在同一 12 题上 MRR 0.8819→0.9167、nDCG@5 0.8275→0.8485。
+- 语义级核验：`semantic_verify.py`（LLM 裁判）接入 QA/Agent；12 题×3 条件 pilot 完成（Guard 支持率 0.7727→0.8929；Guard+verify 拒答 5/12）。
+- 前端工程化：`vue-tsc`/ESLint 接入 CI；KaTeX 0.16.9 本地化；README 模块数修正为 20；测试 124。
+- 仍未完成：2.2 视频录制/官网确认；用户研究（方案见 `docs/USER_STUDY_PROTOCOL.md`，未执行）；人工答案正确性判定。
+
 ## 评分对齐（目标 32 + 23 + 9 + 9 + 8 + 9 = 90）
 
 | 维度 | 权重 | 基线估分 | 目标 | 进度 |
@@ -38,10 +46,10 @@
 - 接口 `GET /papers/{id}/future-work`；测试 test_future_work.py（2 条）。
 
 ### P2-2 rerank 层 + 检索评测（backend/rerank.py + eval/）
-- 两阶段检索的 rerank 层：离线关键词重叠兜底 + 预留 cross-encoder/gte-rerank 接入点，无模型时降级不中断。
-- 检索评测脚本 `eval/run_eval.py`：12 条固定 QA（问题→answer span→gold 页），在 v7 上算 recall@5/10、MRR、nDCG@5（页面级去重）。
-- 实测（离线 sparse）：**recall@5=1.0，recall@10=1.0，MRR=0.8819，nDCG@5=0.8275**，12/12 可解析；产出 eval/eval_report.json。
-- 测试 test_rerank.py（4 条）。
+- 两阶段检索的 rerank 层：真实 qwen3-rerank cross-encoder；API 失败/无 Key 时降级关键词重叠（离线可复现），不中断。
+- 检索评测脚本 `eval/run_eval.py`：12 条固定 QA（问题→answer span→gold 页），在 v7 上算 recall@5/10、MRR、nDCG@5（页面级去重）；另 `eval/rerank_eval.py` 对比 cross-encoder。
+- 实测（离线 sparse）：**recall@5=1.0，recall@10=1.0，MRR=0.8819，nDCG@5=0.8275**；加 qwen3-rerank 后 MRR 0.9167、nDCG@5 0.8485，平均 0.475 s/次；产出 `eval/eval_report.json`、`rerank_eval_report.json`。
+- 测试 test_rerank.py（6 条）。
 
 ### P2-1 Agent 升级：Planner + Critic（backend/planner.py + critic.py）
 - **Planner**：`make_plan(query)` 在执行前把意图拆成有序多步工具计划（含参数与理由），规则路径离线可复现，LLM JSON 精排失败自动回退。接口 `GET /agent/plan?q=`。
@@ -64,15 +72,15 @@
 - QA 页：Critic 校验展示（fail/warn 列出 issue）。
 - 首页快捷操作：版本对比（/diff）、未来方向（/future-work）。
 - 阅读页：引用 `[n]` 点击跳转（参考文献浮层）、划词翻译浮层、中英双栏联动滚动（可开关）。
-- 已完成：PDF.js 原版渲染（`pdfjs-dist@4.10.38`，canvas，翻页/缩放/自适应）与 KaTeX 公式渲染（CDN + `renderRich`）；本机 `npm run build` 通过（18 modules，含 pdf.worker 资产）。
+- 已完成：PDF.js 原版渲染（`pdfjs-dist@4.10.38`，canvas，翻页/缩放/自适应）与 KaTeX 公式渲染（已本地化到 `frontend/public/katex/` + `renderRich`）；`vue-tsc` 类型检查、ESLint 与 `npm run build` 均通过。
 
 ## 测试基线
-- pytest：24 → **113 passed**（原 83 条 + ReAct 3 + GitHub 校验 6 + arXiv 追踪 2 + 旧 idea 校验 4 + 引用含金量 2 + 自动入库/正文引用定位 4 + CSV→TikZ 6 + arXiv 查询构造 3）。
+- pytest：24 → **124 passed**（原 83 条 + ReAct 3 + GitHub 校验 6 + arXiv 追踪 2 + 旧 idea 校验 4 + 引用含金量 2 + 自动入库/正文引用定位 4 + CSV→TikZ 6 + arXiv 查询构造 3 + cross-encoder rerank 2 + 语义核验 6 + 语义集成 1 + 自定义拒答 1 + 标识符/编号豁免 1）。
 - 离线可复现（不依赖 LLM/API），命令：`cd backend && .venv\Scripts\python.exe -m pytest tests -q`。
-- 评测证据：`eval/eval_report.json`（rerank 消融，MRR 0.7736→0.8819）、`eval/critic_eval_report.json`（46 条校验基准）、`eval/agent_eval_report.json`（离线规则 12/12，平均 1.17 步）、`eval/agent_eval_report_live.json`（线上 LLM 12/12，平均 1.75 步，Critic 9 pass/3 warn/0 fail）；协议与效度威胁见 `docs/EVALUATION.md`，相关工作见 `docs/RELATED_WORK.md`。
+- 评测证据：`eval/eval_report.json`（离线关键词消融，MRR 0.7736→0.8819）、`eval/rerank_eval_report.json`（qwen3-rerank，0.8819→0.9167）、`eval/critic_eval_report.json`（46 条校验基准）、`eval/agent_eval_report.json`（离线规则 12/12，平均 1.17 步）、`eval/agent_eval_report_live.json`（默认 ReAct 8/12，工具召回/顺序 12/12，平均 1.25 步）、`eval/agent_eval_report_live_planner.json`（固定 Planner 历史 12/12）、`eval/answer_eval_report.json`（回答级三条件 pilot）；协议与效度威胁见 `docs/EVALUATION.md`，相关工作见 `docs/RELATED_WORK.md`。
 
 ## 下一步（按 ROI）
-1. **P0-1~5 阅读交互**（PDF.js 原版渲染、引用跳转、联动滚动、划词翻译、KaTeX）——已完成；下一步优先公网部署（2.4）+ 演示视频（2.2）。
+1. **P0-1~5 阅读交互**（PDF.js 原版渲染、引用跳转、联动滚动、划词翻译、KaTeX）——已完成；下一步优先确认 2.2 演示视频（按评审组口径可替代公网常驻地址）。
 2. P1-3/P1-4 图谱 + arXiv 追踪/点赞/一键入库（补齐模块四、创新 10%）。
 3. P2-1 Planner→Executor→Writer→Critic 多角色状态机 + P2-2 rerank（Agent 35% 主战场）。
 4. P2-3~5 Docker/前端拆分/CI；P3 文档/视频/答辩。
