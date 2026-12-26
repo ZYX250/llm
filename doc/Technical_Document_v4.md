@@ -603,9 +603,9 @@ flowchart LR
 - Future Work 与旧 idea 校验：`future_work.extract_future_work`（定位 Conclusion/Discussion/Limitations，按线索词过滤，按并列动词拆分原子 idea，给出类别/关键词/置信度）；`POST /graph/idea-validation` 对每条 idea 检索 arXiv（按提交时间倒序）、过滤早于来源年份/同标题候选、计算 embedding 余弦（默认阈值 0.72）或词集合相似度（默认 0.46），输出 `可能已被解决/仍开放`、最大相似度与候选论文；`/future-work/solve` 提供候选检索；`/graph/future-scan` 聚合跨库 idea。
 - 评审可见：`GET /reviewer/graph` 输出每条边的 type 与 evidence。
 
-**接口/交互**：`/graph`、`/graph/summary`、`/graph/future-scan`、`/graph/idea-validation`、`/papers/{pid}/diff/{other}`、`/papers/{pid}/future-work`、`/future-work/solve`；`InsightView` 展示版本、Future Work 与旧 idea 校验。
+**接口/交互**：`/graph`、`/graph/summary`、`/graph/future-scan`、`/graph/idea-validation`、`/papers/{pid}/diff/{other}`、`/papers/{pid}/future-work`、`/future-work/solve`。前端「✨ 创新闭环」（`InsightView.vue`）把这些能力合成一条可操作证据链：① **版本演进**：自动挑选库内同标题的一对论文（如 v1/v7；无同题对时退化为前两篇），并行请求 `/graph`、`/graph/future-scan` 与 `/papers/a/diff/b`，展示正文相似度、段落 +/−/~、参考文献增删与摘要修改片段；② **Future Work 面板**：展示 `/graph/future-scan` 聚合的原子 idea 总数、类别分布与前 4 条，完整面板最多列 40 条（来源论文、类别），每条提供「谁解决」按钮调用 `/future-work/solve` 查 arXiv 候选并标出是否含开源代码；③ **图谱定位**：展示节点/边、基石论文（PageRank）与衍生论文；④ 右上 **校验旧 idea** 调用 `/graph/idea-validation`（scope=全库、`max_ideas=8`、`max_results=4`），展示校验/可能已被解决/仍开放统计、每条状态/相似度/方法/理由及候选论文链接与日期；⑤ **导出报告**：把当前版本 diff、校验结果（默认只保留仍开放项）与图谱基石论文拼成 Markdown 下载（`科研助手_创新闭环报告.md`）；⑥ **刷新** 重跑三路请求（单请求 15 s 超时，`Promise.allSettled` 保证部分失败仍可展示）。
 
-**可验证证据与边界**：`baseline/probe_diff.json`、`baseline/future_work.json`；`tests/test_graph.py`（7）、`test_graph_evidence.py`（3）、`test_graph_quality.py`（2）、`test_idea_validation.py`（4）、`test_future_work.py`；`bench_perf_report.json` 的合成图后端计算（20/50/100 节点）。边界：引用边基于标题词命中，作者-年份/省略标题的条目会漏连；基线证据为 v1/v7 及抽取结果，真实 20 篇论文的图谱与前端帧率未实测；Future Work 判定是阈值法，不是“证明已被解决”。
+**可验证证据与边界**：`baseline/probe_diff.json`、`baseline/future_work.json`；`tests/test_graph.py`（7）、`test_graph_evidence.py`（3）、`test_graph_quality.py`（2）、`test_idea_validation.py`（4）、`test_future_work.py`；`bench_perf_report.json` 的合成图后端计算（20/50/100 节点）；前端证据为 `InsightView.vue`。边界：引用边基于标题词命中，作者-年份/省略标题的条目会漏连；基线证据为 v1/v7 及抽取结果，真实 20 篇论文的图谱与前端帧率未实测；Future Work 判定是阈值法，不是“证明已被解决”；「校验旧 idea」依赖 arXiv 网络与相似度阈值，结果表述为“可能已被解决”；该页版本对比需要库中存在同标题版本对，否则退化为前两篇。
 
 ## 5.6 模块六　学术写作辅助与数据可视化
 
