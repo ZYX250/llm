@@ -1,4 +1,6 @@
-﻿58edb64 Avoid UnicodeEncodeError in start.py console output
+﻿3e13e3e pack: include only latest technical document PDF in submission ZIP
+1ed18d4 docs: align upload baseline inclusion and video slot; refresh commit history
+58edb64 Avoid UnicodeEncodeError in start.py console output
 d5a4719 Add ReAct live eval, real cross-encoder, semantic verification, answer-level pilot, frontend checks
 e244ee4 fix(idea): 引用检索改用关键词 AND/OR 布尔查询并兜底，修复关键词串被当精确短语；补 3 条测试并同步文档
 52ac42c docs: 技术文档 v4 补充创新闭环页面功能说明（版本演进/Future Work/图谱定位/校验旧 idea/导出报告）
