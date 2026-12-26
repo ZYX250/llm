@@ -3,6 +3,18 @@
 面向前沿学术研究与论文写作场景的全栈式科研助手 Agent 系统，覆盖赛题要求的**六大命题功能模块**。
 支持 PDF 多模态细粒度解析、抗幻觉 RAG 问答、版式感知双语阅读、论文检索追踪、引用图谱与综述、学术写作与可视化 Copilot。
 
+## 首次运行（自动初始化环境）
+
+提交包按规范不包含 `.venv`、`node_modules` 和 `.env`（体积大、机器相关或含密钥），但 `start.py` 已内置首次初始化逻辑：
+
+- 解压后直接运行 `python start.py`；若 `backend/.venv` 不存在，会自动创建虚拟环境并执行 `pip install -r backend/requirements.txt`；
+- 若 `frontend/node_modules` 不存在，会自动执行 `npm install`；
+- 若 `backend/.env` 不存在，会从 `backend/.env.example` 复制一份，请再填入自己的 `DASHSCOPE_API_KEY`。
+
+首次初始化需要联网，耗时取决于网络，通常数分钟；检测到已有环境时会自动跳过。也可以双击 `setup_env.bat` 或运行 `python start.py --setup-only` 只做初始化，完成后再运行 `python start.py` 启动。
+
+前置环境：Python 3.11.x、Node.js 22+（本项目在 Python 3.11.9 / Node v26.8.1 上验证）。
+
 ## 技术栈
 - **后端**：Python + FastAPI，模块化设计（LLM 封装 / PDF 解析 / 混合检索 RAG / 图算法 / 数据可视化 / arXiv 检索 / 领域追踪 / GitHub 校验 / Agent ReAct 编排）
 - **检索/重排**：TF-IDF + DashScope Dense + RRF 定序；**真实 cross-encoder `qwen3-rerank`**（DashScope API，失败/无 Key 自动降级关键词重排）
@@ -14,7 +26,8 @@
 ## 目录结构
 ```
 llm_competition/
-├── start.py             # 一键启动（后端+前端同时拉起，Ctrl+C 停止）
+├── start.py             # 一键启动（后端+前端同时拉起，Ctrl+C 停止；首次自动初始化环境）
+├── setup_env.bat        # 可选：只初始化 Python/前端环境，不启动服务
 ├── pack.ps1             # 打包提交 ZIP（排除 .env/.venv/node_modules/缓存/_old，含泄漏检查）
 ├── deploy_server.sh     # 可选：云服务器(Ubuntu)一键部署：nginx 反代 + systemd 自启
 ├── deploy_demo.ps1      # 本地 Windows 一键演示（含 ngrok 隧道，适合现场答辩）
@@ -76,6 +89,7 @@ CI（GitHub Actions）：`.github/workflows/ci.yml` 跑 ruff + pytest + 离线�
 ## 启动步骤
 
 ### 步骤 0：配置 API Key（首次必做）
+首次运行 `start.py` 会自动从 `backend/.env.example` 生成 `backend/.env`；也可以手动执行：
 ```cmd
 copy backend\.env.example backend\.env
 ```
@@ -93,7 +107,7 @@ python start.py
 ### 方式二：两个终端
 **后端**（必须先进入 `backend` 目录，否则会报 `Could not import module "main"`）：
 ```cmd
-cd D:\vue\llm_competition\backend
+cd backend
 .venv\Scripts\activate
 uvicorn main:app --host 0.0.0.0 --port 8000 --reload
 ```
@@ -101,7 +115,7 @@ uvicorn main:app --host 0.0.0.0 --port 8000 --reload
 
 **前端**（`frontend` 目录）：
 ```cmd
-cd D:\vue\llm_competition\frontend
+cd frontend
 npm run dev
 ```
 访问：`http://localhost:5173`
@@ -122,7 +136,7 @@ npm run dev
 | 启动时 `[Errno 10048] address already in use` | 上次加载失败的 uvicorn 未退出，以 `Bound` 状态占着 8000 | `Get-NetTCPConnection -LocalPort 8000` 查 PID，再 `Stop-Process -Id <PID>` |
 | 前端代理报 `ECONNREFUSED 127.0.0.1:8000` | 后端仍在启动阶段（读元数据、后台重建向量索引） | 等控制台出现 `Application startup complete` 和 `[恢复] 向量索引就绪`，通常 10 秒内 |
 
-> 首次需 `pip install -r requirements.txt` 与 `npm install`；`.env` 中必须配置 `DASHSCOPE_API_KEY`。
+> 首次运行会自动执行 `.venv` 创建、`pip install -r backend\requirements.txt`、`npm install` 与 `.env` 复制；检测到已有环境会自动跳过。网络受限时可参考「首次运行（自动初始化环境）」手动执行。`.env` 中配置 `DASHSCOPE_API_KEY` 后，问答、翻译、语义核验和 Agent 等 AI 功能才能完整使用。
 
 ## 六大功能模块（对应赛题）
 | 模块 | 界面 Tab | 后端接口 | 说明 |
