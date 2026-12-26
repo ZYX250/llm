@@ -159,7 +159,7 @@ npm run dev
 - **向量库持久化**：论文解析结果与元数据落盘到 `backend/papers/*.json`，重启自动恢复，不丢失文献库与图谱。
 - **LLM 结果缓存**：`llm.py` 内置磁盘缓存（默认 7 天 TTL），重复问题/翻译直接命中，省 token、提速、防抖。
 - **长 PDF 异步解析**：上传即返回，后台线程解析，前端实时进度条；541 页长文档不再阻塞接口。
-- **Agent ReAct + Function Calling**：有 API Key 时默认走 ReAct（研究类请求首轮 `tool_choice=required`，强制先调工具；模型观察结果后继续调用或收敛），Executor/Writer/Critic 状态迁移与最终回答 token 流式通过 SSE 推送。无 API Key 或异常时自动回退固定 Planner→Executor 流程，保证离线可用与测试可复现。
+- **Agent ReAct + Function Calling**：有 API Key 时默认走 ReAct（研究类请求首轮 `tool_choice=required`，强制先调工具；模型观察结果后继续调用或收敛）；Executor/Writer/Critic 状态迁移与固定 Writer 路径的最终回答 token 流通过 SSE 推送（ReAct 最终回答为分片推送）。无 API Key 或异常时自动回退固定 Planner→Executor 流程，保证离线可用与测试可复现。
 - **模块四/五闭环**：论文名/参考文献自动入 arXiv 下载入库；后台线程定时追踪主题并落盘收件箱；GitHub REST API 真实校验仓库；图谱按正文 `[n]` 出现次数剔除应付式引用；Future Work 用「后续论文时间线 + embedding/词集合相似度」程序化判定是否已被解决，而非仅靠 prompt。
 - **真实 cross-encoder 重排**：`rerank.py` 调用 DashScope `qwen3-rerank`（与关键词重排相同的输入对比：MRR 0.8819→0.9167、nDCG@5 0.8275→0.8485），失败/无 Key 自动降级关键词排序；环境变量 `RERANK_MODEL` 可切换。
 - **语义级抗幻觉**：在引用/数值硬校验之外，新增 `semantic_verify.py`（LLM 裁判）——对带 `[n]` 的句子逐条判断支持/无依据/矛盾；矛盾与严格模式下的无依据触发拒答，无 Key 自动跳过。与程序校验共用审计字段和 Critic 反馈。
@@ -172,7 +172,7 @@ npm run dev
 - `1706.03762v1_img.pdf` —— 图像扫描件（OCR）
 - `UnderstandingDeepLearning_02_09_26_C.pdf` —— 541 页长教材（分块/索引/异步进度）
 
-`pdf/` 与 `baseline/` 保留在 GitHub 仓库用于复现与证据核验，不进入提交 ZIP（`pack.ps1` 已排除）。
+`pdf/` 保留在 GitHub 仓库供复现与证据核验，不进入提交 ZIP（`pack.ps1` 已排除）；`baseline/` 6 份解析/OCR 证据随包提交，用于评委在包内核对 baseline。
 
 ## 验证要点（对应评审）
 - **Agent/工作流（35%）**：`/agent/chat` 与 `/agent/chat/stream` 默认走 **ReAct Function Calling**（`llm.chat_message(tools=…)`，研究类请求首轮 `tool_choice=required`；模型可多轮调用 `rag_qa / arxiv_search / ingest_papers / graph_review / validate_ideas / writing_copilot` 等工具，观察结果后继续规划或收敛）；无 API Key 时回退 PlannerAgent→ExecutorAgent→WriterAgent→CriticAgent 状态机（共享黑板、显式 state 事件、Critic 失败触发修订）；会话记忆落盘
@@ -206,7 +206,7 @@ cd backend
 - `docs/USER_STUDY_PROTOCOL.md`：5–10 人用户研究方案（任务、SUS/NASA-TLX、知情同意、记录表）；当前为待执行方案，不虚构结果。
 - 复现命令：`python eval/run_eval.py`、`python eval/rerank_eval.py`、`python eval/critic_eval.py`、`python eval/agent_eval.py`（live 加 `--live`）、`python eval/answer_eval.py`。
 
-打提交包（自动排除 `.env`、`.venv`、`node_modules`、`.cache`、`chroma_db`、`papers`、`dist`、`pdf`、`baseline`、`*_old*`、`ngrok.exe`；打包后会回读 ZIP 做泄漏检查，命中敏感文件即报错并删除产物）：
+打提交包（自动排除 `.env`、`.venv`、`node_modules`、`.cache`、`chroma_db`、`papers`、`dist`、`pdf`、`*_old*`、`ngrok.exe`；`baseline/` 证据会随包提交；打包后会回读 ZIP 做泄漏检查，命中敏感文件即报错并删除产物）：
 ```powershell
 powershell -ExecutionPolicy Bypass -File .\pack.ps1
 ```
@@ -240,7 +240,7 @@ curl "http://127.0.0.1:8000/reviewer/info?token=<TOKEN>"
 
 ## 部署到云服务器（可选 · 公网在线演示）
 
-本次提交的演示交付以 **2.2 演示视频**为准；按评审组说明，已提供演示视频时无需另附公网常驻地址。若评审需要固定公网访问，可按下列步骤把服务部署到一台常开的云服务器（systemd 托管、开机自启、崩溃自愈，nginx 反代 `/api`），评委用公网地址即可访问；相关部署设计同时作为环境可复现性的工程证据保留。
+本次提交的演示交付以 **2.2 演示视频**为准（视频在官网 2.2 槽位单独上传，不放进代码包/仓库；按评审组说明，提供演示视频时无需另附公网常驻地址）。若评审需要固定公网访问，可按下列步骤把服务部署到一台常开的云服务器（systemd 托管、开机自启、崩溃自愈，nginx 反代 `/api`），评委用公网地址即可访问；相关部署设计同时作为环境可复现性的工程证据保留。
 
 前置：Ubuntu 22.04 云服务器（2 核 2G 足够，LLM 走 DashScope 云端 API 无需 GPU）；云控制台安全组放行 22 与 80 入站。
 

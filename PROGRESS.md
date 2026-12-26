@@ -9,7 +9,7 @@
 - 真实 cross-encoder：qwen3-rerank 在同一 12 题上 MRR 0.8819→0.9167、nDCG@5 0.8275→0.8485。
 - 语义级核验：`semantic_verify.py`（LLM 裁判）接入 QA/Agent；12 题×3 条件 pilot 完成（Guard 支持率 0.7727→0.8929；Guard+verify 拒答 5/12）。
 - 前端工程化：`vue-tsc`/ESLint 接入 CI；KaTeX 0.16.9 本地化；README 模块数修正为 20；测试 124。
-- 仍未完成：2.2 视频录制/官网确认；用户研究（方案见 `docs/USER_STUDY_PROTOCOL.md`，未执行）；人工答案正确性判定。
+- 仍未完成：用户研究（方案见 `docs/USER_STUDY_PROTOCOL.md`，未执行）；人工答案正确性判定；2.2 视频已录制，按官网槽位单独上传（不随代码包/仓库）。
 
 ## 评分对齐（目标 32 + 23 + 9 + 9 + 8 + 9 = 90）
 
@@ -80,7 +80,7 @@
 - 评测证据：`eval/eval_report.json`（离线关键词消融，MRR 0.7736→0.8819）、`eval/rerank_eval_report.json`（qwen3-rerank，0.8819→0.9167）、`eval/critic_eval_report.json`（46 条校验基准）、`eval/agent_eval_report.json`（离线规则 12/12，平均 1.17 步）、`eval/agent_eval_report_live.json`（默认 ReAct 8/12，工具召回/顺序 12/12，平均 1.25 步）、`eval/agent_eval_report_live_planner.json`（固定 Planner 历史 12/12）、`eval/answer_eval_report.json`（回答级三条件 pilot）；协议与效度威胁见 `docs/EVALUATION.md`，相关工作见 `docs/RELATED_WORK.md`。
 
 ## 下一步（按 ROI）
-1. **P0-1~5 阅读交互**（PDF.js 原版渲染、引用跳转、联动滚动、划词翻译、KaTeX）——已完成；下一步优先确认 2.2 演示视频（按评审组口径可替代公网常驻地址）。
+1. **P0-1~5 阅读交互**（PDF.js 原版渲染、引用跳转、联动滚动、划词翻译、KaTeX）——已完成；2.2 演示视频已录制，按官网槽位单独上传（按评审组口径可替代公网常驻地址）。
 2. P1-3/P1-4 图谱 + arXiv 追踪/点赞/一键入库（补齐模块四、创新 10%）。
 3. P2-1 Planner→Executor→Writer→Critic 多角色状态机 + P2-2 rerank（Agent 35% 主战场）。
 4. P2-3~5 Docker/前端拆分/CI；P3 文档/视频/答辩。

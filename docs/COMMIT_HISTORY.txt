@@ -1,3 +1,9 @@
+﻿58edb64 Avoid UnicodeEncodeError in start.py console output
+d5a4719 Add ReAct live eval, real cross-encoder, semantic verification, answer-level pilot, frontend checks
+e244ee4 fix(idea): 引用检索改用关键词 AND/OR 布尔查询并兜底，修复关键词串被当精确短语；补 3 条测试并同步文档
+52ac42c docs: 技术文档 v4 补充创新闭环页面功能说明（版本演进/Future Work/图谱定位/校验旧 idea/导出报告）
+b13aa32 docs: 技术文档升级至 v4（29 页，含架构/时序流程图与自检表）；同步 Word/Markdown 并归档 v3
+efef41c sync: 同步 2026-12-26 最新作品文件（性能基准、证据索引、验证清单与前端 TS 化）
 1267e83 docs: 对齐多角色 Agent 状态机的最后两处表述
 65d9ee7 feat(agent): 多角色状态机+token流式；live 评测 12/12(平均1.75步)；重生成 v3 技术文档
 c1e6012 chore: 清理 7 个草稿脚本/产物，pack 排除 pdf/baseline 并兼容 PowerShell 5.1 路径检查
