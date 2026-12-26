@@ -1,0 +1,500 @@
+{
+  "measured_at": "2026-12-26 16:03:04",
+  "environment": {
+    "python": "3.11.9",
+    "platform": "Windows-10-10.0.26300-SP0"
+  },
+  "method": "time.perf_counter 墙钟计时；Windows PSAPI WorkingSet/PeakWorkingSet；单次运行，无重复采样与置信区间；图谱部分为增量重跑（含预热），未重复采样",
+  "long_document_parse": {
+    "status": "ok",
+    "file": "UnderstandingDeepLearning_02_09_26_C.pdf",
+    "wall_seconds": 55.45,
+    "seconds_per_100_pages": 10.25,
+    "rss_before_MB": 49.5,
+    "rss_after_MB": 88.6,
+    "peak_working_set_MB": 253.5,
+    "page_count": 541,
+    "char_count": 1565055,
+    "headings": 181,
+    "tables": 11,
+    "formulas": 30,
+    "references": 112,
+    "chunks": 2174,
+    "figures": 305,
+    "images": 733,
+    "ocr_pages": 0,
+    "used_ocr": false,
+    "warnings": []
+  },
+  "graph_build_synthetic": [
+    {
+      "nodes": 20,
+      "edges": 44,
+      "build_graph_ms": 7.51,
+      "cornerstone": [
+        {
+          "id": "p0",
+          "title": "neural sparse model study 0",
+          "pagerank": 0.2099,
+          "betweenness": 0.1126,
+          "in": 9,
+          "out": 1
+        },
+        {
+          "id": "p12",
+          "title": "neural sparse model study 12",
+          "pagerank": 0.1859,
+          "betweenness": 0.0687,
+          "in": 1,
+          "out": 2
+        },
+        {
+          "id": "p4",
+          "title": "vision retrieval model study 4",
+          "pagerank": 0.1521,
+          "betweenness": 0.0599,
+          "in": 5,
+          "out": 2
+        },
+        {
+          "id": "p8",
+          "title": "alignment survey model study 8",
+          "pagerank": 0.1321,
+          "betweenness": 0.0278,
+          "in": 4,
+          "out": 2
+        },
+        {
+          "id": "p16",
+          "title": "vision retrieval model study 16",
+          "pagerank": 0.0721,
+          "betweenness": 0.0058,
+          "in": 1,
+          "out": 2
+        },
+        {
+          "id": "p1",
+          "title": "graph reasoning model study 1",
+          "pagerank": 0.0475,
+          "betweenness": 0.095,
+          "in": 6,
+          "out": 2
+        }
+      ],
+      "note": "合成论文集合，仅测后端图计算，不代表前端渲染帧率"
+    },
+    {
+      "nodes": 50,
+      "edges": 176,
+      "build_graph_ms": 40.61,
+      "cornerstone": [
+        {
+          "id": "p0",
+          "title": "neural sparse model study 0",
+          "pagerank": 0.1333,
+          "betweenness": 0.1233,
+          "in": 19,
+          "out": 4
+        },
+        {
+          "id": "p4",
+          "title": "vision retrieval model study 4",
+          "pagerank": 0.1056,
+          "betweenness": 0.0703,
+          "in": 16,
+          "out": 4
+        },
+        {
+          "id": "p8",
+          "title": "alignment survey model study 8",
+          "pagerank": 0.1048,
+          "betweenness": 0.0865,
+          "in": 15,
+          "out": 5
+        },
+        {
+          "id": "p48",
+          "title": "neural sparse model study 48",
+          "pagerank": 0.057,
+          "betweenness": 0.0119,
+          "in": 4,
+          "out": 2
+        },
+        {
+          "id": "p36",
+          "title": "neural sparse model study 36",
+          "pagerank": 0.0444,
+          "betweenness": 0.0119,
+          "in": 3,
+          "out": 3
+        },
+        {
+          "id": "p1",
+          "title": "graph reasoning model study 1",
+          "pagerank": 0.0415,
+          "betweenness": 0.1167,
+          "in": 15,
+          "out": 5
+        },
+        {
+          "id": "p40",
+          "title": "vision retrieval model study 40",
+          "pagerank": 0.0396,
+          "betweenness": 0.0019,
+          "in": 3,
+          "out": 2
+        },
+        {
+          "id": "p24",
+          "title": "neural sparse model study 24",
+          "pagerank": 0.0367,
+          "betweenness": 0.0119,
+          "in": 2,
+          "out": 4
+        },
+        {
+          "id": "p44",
+          "title": "alignment survey model study 44",
+          "pagerank": 0.0324,
+          "betweenness": 0.0,
+          "in": 3,
+          "out": 2
+        },
+        {
+          "id": "p2",
+          "title": "attention language model study 2",
+          "pagerank": 0.0314,
+          "betweenness": 0.0963,
+          "in": 16,
+          "out": 5
+        },
+        {
+          "id": "p12",
+          "title": "neural sparse model study 12",
+          "pagerank": 0.0313,
+          "betweenness": 0.0119,
+          "in": 1,
+          "out": 5
+        },
+        {
+          "id": "p28",
+          "title": "vision retrieval model study 28",
+          "pagerank": 0.0309,
+          "betweenness": 0.0019,
+          "in": 2,
+          "out": 3
+        },
+        {
+          "id": "p6",
+          "title": "diffusion planning model study 6",
+          "pagerank": 0.0275,
+          "betweenness": 0.0492,
+          "in": 15,
+          "out": 5
+        },
+        {
+          "id": "p16",
+          "title": "vision retrieval model study 16",
+          "pagerank": 0.0254,
+          "betweenness": 0.0019,
+          "in": 1,
+          "out": 4
+        },
+        {
+          "id": "p32",
+          "title": "alignment survey model study 32",
+          "pagerank": 0.0252,
+          "betweenness": 0.0,
+          "in": 2,
+          "out": 3
+        },
+        {
+          "id": "p20",
+          "title": "alignment survey model study 20",
+          "pagerank": 0.0208,
+          "betweenness": 0.0,
+          "in": 1,
+          "out": 4
+        }
+      ],
+      "note": "合成论文集合，仅测后端图计算，不代表前端渲染帧率"
+    },
+    {
+      "nodes": 100,
+      "edges": 564,
+      "build_graph_ms": 152.89,
+      "cornerstone": [
+        {
+          "id": "p0",
+          "title": "neural sparse model study 0",
+          "pagerank": 0.0955,
+          "betweenness": 0.1193,
+          "in": 35,
+          "out": 8
+        },
+        {
+          "id": "p8",
+          "title": "alignment survey model study 8",
+          "pagerank": 0.0832,
+          "betweenness": 0.095,
+          "in": 31,
+          "out": 9
+        },
+        {
+          "id": "p4",
+          "title": "vision retrieval model study 4",
+          "pagerank": 0.0786,
+          "betweenness": 0.0785,
+          "in": 32,
+          "out": 8
+        },
+        {
+          "id": "p1",
+          "title": "graph reasoning model study 1",
+          "pagerank": 0.0388,
+          "betweenness": 0.1211,
+          "in": 33,
+          "out": 9
+        },
+        {
+          "id": "p96",
+          "title": "neural sparse model study 96",
+          "pagerank": 0.0329,
+          "betweenness": 0.0054,
+          "in": 8,
+          "out": 2
+        },
+        {
+          "id": "p2",
+          "title": "attention language model study 2",
+          "pagerank": 0.029,
+          "betweenness": 0.1032,
+          "in": 33,
+          "out": 10
+        },
+        {
+          "id": "p6",
+          "title": "diffusion planning model study 6",
+          "pagerank": 0.0271,
+          "betweenness": 0.0554,
+          "in": 32,
+          "out": 9
+        },
+        {
+          "id": "p84",
+          "title": "neural sparse model study 84",
+          "pagerank": 0.0256,
+          "betweenness": 0.0054,
+          "in": 7,
+          "out": 3
+        },
+        {
+          "id": "p88",
+          "title": "vision retrieval model study 88",
+          "pagerank": 0.0254,
+          "betweenness": 0.0007,
+          "in": 7,
+          "out": 2
+        },
+        {
+          "id": "p92",
+          "title": "alignment survey model study 92",
+          "pagerank": 0.0241,
+          "betweenness": 0.0,
+          "in": 7,
+          "out": 2
+        },
+        {
+          "id": "p72",
+          "title": "neural sparse model study 72",
+          "pagerank": 0.0211,
+          "betweenness": 0.0054,
+          "in": 6,
+          "out": 4
+        },
+        {
+          "id": "p76",
+          "title": "vision retrieval model study 76",
+          "pagerank": 0.0198,
+          "betweenness": 0.0007,
+          "in": 6,
+          "out": 3
+        },
+        {
+          "id": "p80",
+          "title": "alignment survey model study 80",
+          "pagerank": 0.0188,
+          "betweenness": 0.0,
+          "in": 6,
+          "out": 3
+        },
+        {
+          "id": "p60",
+          "title": "neural sparse model study 60",
+          "pagerank": 0.018,
+          "betweenness": 0.0054,
+          "in": 5,
+          "out": 5
+        },
+        {
+          "id": "p64",
+          "title": "vision retrieval model study 64",
+          "pagerank": 0.0163,
+          "betweenness": 0.0007,
+          "in": 5,
+          "out": 4
+        },
+        {
+          "id": "p48",
+          "title": "neural sparse model study 48",
+          "pagerank": 0.0158,
+          "betweenness": 0.0054,
+          "in": 4,
+          "out": 6
+        },
+        {
+          "id": "p68",
+          "title": "alignment survey model study 68",
+          "pagerank": 0.0155,
+          "betweenness": 0.0,
+          "in": 5,
+          "out": 4
+        },
+        {
+          "id": "p97",
+          "title": "graph reasoning model study 97",
+          "pagerank": 0.0146,
+          "betweenness": 0.006,
+          "in": 8,
+          "out": 2
+        },
+        {
+          "id": "p36",
+          "title": "neural sparse model study 36",
+          "pagerank": 0.0141,
+          "betweenness": 0.0054,
+          "in": 3,
+          "out": 7
+        },
+        {
+          "id": "p52",
+          "title": "vision retrieval model study 52",
+          "pagerank": 0.014,
+          "betweenness": 0.0007,
+          "in": 4,
+          "out": 5
+        },
+        {
+          "id": "p56",
+          "title": "alignment survey model study 56",
+          "pagerank": 0.0132,
+          "betweenness": 0.0,
+          "in": 4,
+          "out": 5
+        },
+        {
+          "id": "p24",
+          "title": "neural sparse model study 24",
+          "pagerank": 0.0127,
+          "betweenness": 0.0054,
+          "in": 2,
+          "out": 8
+        },
+        {
+          "id": "p40",
+          "title": "vision retrieval model study 40",
+          "pagerank": 0.0122,
+          "betweenness": 0.0007,
+          "in": 3,
+          "out": 6
+        },
+        {
+          "id": "p12",
+          "title": "neural sparse model study 12",
+          "pagerank": 0.0116,
+          "betweenness": 0.0054,
+          "in": 1,
+          "out": 9
+        },
+        {
+          "id": "p44",
+          "title": "alignment survey model study 44",
+          "pagerank": 0.0116,
+          "betweenness": 0.0,
+          "in": 3,
+          "out": 6
+        },
+        {
+          "id": "p85",
+          "title": "graph reasoning model study 85",
+          "pagerank": 0.0114,
+          "betweenness": 0.006,
+          "in": 7,
+          "out": 3
+        },
+        {
+          "id": "p98",
+          "title": "attention language model study 98",
+          "pagerank": 0.0112,
+          "betweenness": 0.0014,
+          "in": 8,
+          "out": 2
+        },
+        {
+          "id": "p28",
+          "title": "vision retrieval model study 28",
+          "pagerank": 0.0109,
+          "betweenness": 0.0007,
+          "in": 2,
+          "out": 7
+        },
+        {
+          "id": "p90",
+          "title": "diffusion planning model study 90",
+          "pagerank": 0.0105,
+          "betweenness": 0.0,
+          "in": 7,
+          "out": 2
+        },
+        {
+          "id": "p32",
+          "title": "alignment survey model study 32",
+          "pagerank": 0.0103,
+          "betweenness": 0.0,
+          "in": 2,
+          "out": 7
+        },
+        {
+          "id": "p16",
+          "title": "vision retrieval model study 16",
+          "pagerank": 0.0099,
+          "betweenness": 0.0007,
+          "in": 1,
+          "out": 8
+        },
+        {
+          "id": "p20",
+          "title": "alignment survey model study 20",
+          "pagerank": 0.0094,
+          "betweenness": 0.0,
+          "in": 1,
+          "out": 8
+        },
+        {
+          "id": "p73",
+          "title": "graph reasoning model study 73",
+          "pagerank": 0.0094,
+          "betweenness": 0.006,
+          "in": 6,
+          "out": 4
+        }
+      ],
+      "note": "合成论文集合，仅测后端图计算，不代表前端渲染帧率"
+    }
+  ],
+  "limitations": [
+    "单次运行、无重复采样/置信区间，仅作量级参考",
+    "图谱为合成论文集合，且只测后端 build_graph（PageRank + 中介中心性），未测前端 ECharts 渲染帧率",
+    "未做多文档并发压测与 token 预算/显存管理量化"
+  ]
+}

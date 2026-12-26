@@ -21,7 +21,7 @@ v1/v7 版本 diff ──► Future Work 原子 idea 抽取 ──► 谁解决/�
 | Future Work | 让模型「写」未来方向 | 从 Conclusion 抽取原子 idea，每条可追溯 |
 | 检索 | 单一向量 | TF-IDF+Dense+RRF → rerank，recall@5=1.0、nDCG@5=0.83 |
 | Agent | 单轮问答 | 多角色状态机 Planner→Executor→Writer→Critic（共享黑板 + Critic 修订 + token 流式） |
-| 部署 | 本地脚本 | Docker compose 一键 + CI + 83 条测试 |
+| 部署 | 本地脚本 | Docker compose 一键 + CI + 110 条测试 |
 
 ## 3 技术创新点（每个都有代码位置 + 演示步骤）
 
@@ -36,7 +36,7 @@ v1/v7 版本 diff ──► Future Work 原子 idea 抽取 ──► 谁解决/�
 
 - **证据约束型科研助手**：每个结论落到「论文 + 页码」，点开可复核；复核不过就不出答案。
 - **演示即验证**：v1/v7 diff、Future Work 抽取、编造数值拒答，三条路径现场可复现。
-- **可复现评测**：83 条 pytest + 检索 recall/nDCG + rerank 消融（MRR 0.7736→0.8819）+ 46 条校验基准 + Agent 线上 12/12（平均初始计划 1.75 步）与离线 12/12（1.17 步）；离线部分不依赖 API key，线上 Agent 需 `--live`；问题定义、指标与效度威胁见 `docs/EVALUATION.md`，相关工作见 `docs/RELATED_WORK.md`。
+- **可复现评测**：110 条 pytest + 检索 recall/nDCG + rerank 消融（MRR 0.7736→0.8819）+ 46 条校验基准 + Agent 线上 12/12（平均初始计划 1.75 步）与离线 12/12（1.17 步）；离线部分不依赖 API key，线上 Agent 需 `--live`；问题定义、指标与效度威胁见 `docs/EVALUATION.md`，相关工作见 `docs/RELATED_WORK.md`。
 - **双通道交付**：本地一键 + Docker compose + CI；评审只读 token。
 
 ## 5 局限性与适用边界

@@ -36,16 +36,14 @@ _CACHE = {}
 _CACHE_TTL = 600  # 10 分钟内同一查询直接复用，避免重复等待
 
 
-def search(query, max_results=10):
+def search(query, max_results=10, sort_by="relevance"):
     """检索 arXiv，同参数 10 分钟内直接复用结果。
 
-    缓存只放在进程内，不接 llm 那套磁盘缓存：检索结果时效性强，
-    跨进程复用在重启后会把旧结果当成新结果，而 10 分钟刚好覆盖
-    「演示中反复调整关键词」这一段时间。
-    sortBy 固定 relevance 而非 submittedDate：本模块的用途是「与我的主题最接近」，
-    不是「最近提交了什么」——按时间排会把不相关的新论文顶到前面。
+    缓存只放在进程内；`sort_by` 默认 relevance（与我的主题最接近），
+    定时追踪 / 旧 idea 校验时传 submittedDate 取最新论文。
+    缓存 key 包含 sort_by，避免两种排序互相污染。
     """
-    key = ((query or "").strip().lower(), max_results)
+    key = ((query or "").strip().lower(), max_results, sort_by)
     hit = _CACHE.get(key)
     if hit and time.time() - hit[0] < _CACHE_TTL:
         return hit[1]
@@ -53,7 +51,7 @@ def search(query, max_results=10):
         "search_query": _normalize_query(query),
         "start": 0,
         "max_results": max_results,
-        "sortBy": "relevance",
+        "sortBy": sort_by if sort_by in ("relevance", "lastUpdatedDate", "submittedDate") else "relevance",
     }
     root = None
     last_err = None
@@ -70,6 +68,13 @@ def search(query, max_results=10):
                 time.sleep(1)
     if root is None:
         raise RuntimeError(f"arXiv 接口无响应（{type(last_err).__name__}）：请检查网络或稍后重试")
+    items = _parse_entries(root)
+    _CACHE[key] = (time.time(), items)
+    return items
+
+
+def _parse_entries(root):
+    """把 arXiv Atom 响应转成统一条目结构。"""
     items = []
     for entry in root.findall("atom:entry", NS):
         title = re.sub(r"\s+", " ", entry.findtext("atom:title", "", NS)).strip()
@@ -83,15 +88,35 @@ def search(query, max_results=10):
             "authors": authors[:8],
             "abstract": summary,
             "url": link.replace("http://", "https://"),
-            # atom:id 返回的是 http:// 明文地址，浏览器直连 80 端口访问境外站点会超时
-            # （实测 ERR_CONNECTION_TIMED_OUT）；统一升到 https，https 实测可正常打开。
+            # atom:id 返回的是 http:// 明文地址，统一升到 https 再给浏览器。
             "pdf": link.replace("/abs/", "/pdf/").replace("http://", "https://") + ".pdf",
             "published": pub,
             "github": github.group(1) if github else None,
             "reproducible": bool(github),
         })
-    _CACHE[key] = (time.time(), items)
     return items
+
+
+def search_by_id(arxiv_id, timeout=(10, 30)):
+    """按 arXiv 编号取元数据（自动入库前确认标题/链接）。查不到返回 None。"""
+    key = ("id", (arxiv_id or "").strip().lower())
+    hit = _CACHE.get(key)
+    if hit and time.time() - hit[0] < _CACHE_TTL:
+        return hit[1]
+    try:
+        r = requests.get(
+            ARXIV_API,
+            params={"id_list": arxiv_id, "max_results": 1},
+            headers=HEADERS, timeout=timeout,
+        )
+        r.raise_for_status()
+        root = ET.fromstring(r.content)
+        items = _parse_entries(root)
+        out = items[0] if items else None
+        _CACHE[key] = (time.time(), out)
+        return out
+    except Exception:
+        return None
 
 
 def recommend(items, local_titles):

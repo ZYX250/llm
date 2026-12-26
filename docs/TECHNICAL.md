@@ -80,12 +80,12 @@
 
 - 本地：`python start.py`（详见 README）。
 - Docker：`copy backend\.env.example backend\.env` → `docker compose up --build`。
-- 测试：`cd backend && .venv\Scripts\python.exe -m pytest tests -q` → **83 passed**。
+- 测试：`cd backend && .venv\Scripts\python.exe -m pytest tests -q` → **110 passed**。
 - 代码规范：`backend/.ruff.toml`（ruff）；CI 见 `.github/workflows/ci.yml`。
 
 ## 7 评测与测试
 
-- 83 条 pytest：解析质量 8 + diff 4 + future_work 4 + rerank 4 + planner 7 + critic 5 + feedback 3 + graph_evidence 3 + endpoints 12 + 原有 24 + agent 3 + reviewer 6。
+- 110 条 pytest：原 83 条 + ReAct 3 + GitHub 校验 6 + arXiv 追踪 2 + 旧 idea 校验 4 + 引用含金量 2 + 自动入库/正文引用定位 4。
 - 检索评测：§4；程序化校验基准与回答级对照协议见 `docs/EVALUATION.md`。
 - CI 的测试与离线评测不依赖 LLM/API key；线上 Agent 评测（`--live`）需要 `.env` 中的 API Key。
 

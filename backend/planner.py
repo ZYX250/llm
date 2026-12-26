@@ -22,11 +22,19 @@ TOOL_SPECS = [
     {"name": "arxiv_search", "desc": "检索 arXiv 最新论文并推荐", "params": ["query"]},
     {"name": "graph_review", "desc": "生成引用图谱、找基石/衍生论文、写综述与未来方向", "params": ["query"]},
     {"name": "writing_copilot", "desc": "论文框架、拓扑脚本、CSV 可视化、学术翻译", "params": ["query"]},
+    {"name": "ingest_papers", "desc": "按论文名/arXiv 编号/参考文献自动下载入库并解析",
+     "params": ["query", "references", "max_results"]},
+    {"name": "validate_ideas", "desc": "校验 Future Work 是否已被后续论文解决（时间线+相似度）",
+     "params": ["scope"]},
     {"name": "general", "desc": "无法归类时的一般性回答", "params": ["query"]},
 ]
 
-# 意图 → 有序工具序列（第一条命中即采用；同意图可多步）
+# 意图 → 有序工具序列（同意图可多步，按规则顺序累加）
 INTENT_RULES = [
+    (("入库", "下载", "自动抓取", "加入文献库", "参考文献列表", "ingest",
+      "把这篇", "收录"), ["ingest_papers"]),
+    (("已被解决", "旧 idea", "旧idea", "idea 校验", "validate_ideas", "是否解决"),
+     ["validate_ideas", "graph_review"]),
     (("对比", "区别", "比较", " vs ", "演变", "演进", "继承", "异同"), ["rag_qa", "graph_review"]),
     (("去重", "重复", "版本", "最新", "相似", "v1", "v7", "diff"), ["dedup"]),
     (("翻译", "双语", "对照", "阅读", "划词", "悬停"), ["read_translate"]),

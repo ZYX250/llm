@@ -1,0 +1,54 @@
+1267e83 docs: 对齐多角色 Agent 状态机的最后两处表述
+65d9ee7 feat(agent): 多角色状态机+token流式；live 评测 12/12(平均1.75步)；重生成 v3 技术文档
+c1e6012 chore: 清理 7 个草稿脚本/产物，pack 排除 pdf/baseline 并兼容 PowerShell 5.1 路径检查
+19e1c51 eval: 新增校验基准与 rerank 消融，补 EVALUATION/RELATED_WORK，校准文档声明
+6be446e test: 优先使用仓库 pdf/ 官方测试集，CI 也能跑完 83 条
+7c3ae48 feat: 同步最新项目（PDF.js/KaTeX、Planner→Critic、rerank、83 测试、Agent 评测、版本 UI、OCR 证据）
+513b7c2 fix(pack): 打包后校验根目录文档与字节乱码，防止 5.1 污染
+57aea59 chore(repo): 移除内部拍摄脚本（备份已存本地工作目录）
+708dd3c chore(repo): 内部拍摄脚本移出公开仓库与提交包
+68d9e90 fix(pack): 根目录文档按扩展名排除，避免 PowerShell 5.1 下中文规则失效
+ef2c364 chore(pack): 技术文档不入代码包，避免包内出现与仓库不同步的文档副本
+b473de6 fix(concurrency): 索引读写加锁与快照，修复批量上传并发解析报错
+4daf446 fix(pack): 排除评审令牌文件与 ngrok 启动脚本，泄漏检查同步加严
+d97efcd chore(deps): 依赖锁定为 venv 实测版本，补齐 pydantic/pillow 显式声明
+c298582 docs(script): 演示脚本注释与输出卡片对齐可选在线演示口径
+bea007a docs: 云服务器部署改为可选方案（与演示视频交付口径统一）
+bc0a8f7 docs(comments): 补关键路径设计说明
+da9ebea docs: 新增演示视频逐句拍摄脚本（2.2 交付）
+bfabeb8 fix(frontend): 拓扑脚本生成补加载态，修正代码块与正文居中排版
+ac10a8d fix(arxiv): 修复检索结果 PDF 链接打不开的问题
+7464d0a docs: 新增生产环境部署指南（云服务器公网常驻演示）
+2dbc825 chore(frontend): 用项目说明替换 Vite 模板 README，删除 3 个零引用模板素材
+f64bb20 chore(repo): 补全提交材料与部署脚本
+13c7285 feat(agent) 多轮ReAct循环 + SSE逐步推送 + 评审令牌 + 会话落盘 + CORS白名单 + 去重标题判据
+01381f4 perf(vectorstore): 向量按篇落盘复用，删除论文从 108 秒降到 0.16 秒
+c8a916c chore(startup): 新增根目录一键启动脚本，README 补启动错误排查
+9b56095 fix(startup): 向量库重建移出 startup 生命周期并改为批量重建
+f56893d feat(graph): 图谱补版本关系边、收紧引用判定；修 embedding 条数错位与重解析阻塞
+05912e1 fix(parse): 参考文献兼容作者-年份(无编号)与双栏排版；标题排除版权声明
+1df6c9a feat(parse): 公式抽取改为字体/坐标版面启发式(TeX 数学字体占比+等号+跨行合并)，保留 $...$ 正则路径；解析视图按页显示公式页码
+0610a1f chore: 删除 _old 遗留与脚手架残留，新增 pack.ps1 打包排除脚本(含 ZIP 泄漏检查)，README 补充密钥配置/测试/打包说明
+71e6c2e fix(arxiv): 裸词查询补 all: 前缀(否则接口挂起)+改 HTTPS+超时重试+10分钟缓存；前端补 loading 态与错误提示
+f2f109f fix(translate): 译文清理 Markdown 残留（**/---/#/列表符/脚注符号），prompt 约束禁止输出 Markdown
+83e65f8 style(reading): 正文按空行还原真实段落，首行缩进2字、段前1.4倍行距、段内单倍行距、左对齐
+d0778e8 style(reading): 字号/跳页控件图标化，去掉 px 与 A-/A+ 字面，改为小A/数字/大A + 页码框 + 圆形箭头
+c665e58 feat(reading): 阅读目录改为每页一条 LLM 概览（15 页→15 条），磁盘缓存+抽取式兜底，长文档跳过 LLM
+a69c28d style(layout): 侧栏 252→210 且导航贴左，main/panel 内边距压缩，正文区净增约 70px、阅读正文增约 108px
+2018672 style(layout): 主面板上限 1280→1680、阅读目录 240px、正文与对照列加宽，消除大屏两侧留白
+b9be55b fix(rag): embedding 按 10 条分批，修复 Dense 从未生效（120 条批量被接口拒绝后静默降级）
+ba8a1e1 chore: 公式页码三处透传、前端消费verify事件、allowedHosts放开、gitignore补三项
+53e27b4 feat(guard): 引用白名单+逐句数字回查的程序判定，校验不过则拒答并覆盖前端正文
+183e0bd feat(rag): 混合检索改为 RRF 融合，score 保留原混合分；顺带清理 31 个 .cache/chroma_db 跟踪对象
+9370e0b chore: 移除嵌套的llm子目录
+549d161 chore: 删除旧版本遗留文件，清理嵌套仓库
+be2d096 Add example environment variables for backend
+6049b09 Add team information section to README
+cabed2f docs: 添加项目说明文档与一键启动脚本
+101a976 feat(ui): 完成Vue3前端六大模块界面、统一入口与可拖动桌宠
+394d9fe feat(agent): 实现Function Calling多步工具编排与CSV自动可视化
+0d890c0 feat(graph): 实现arXiv文献检索与引用图谱PageRank基石识别
+72559a0 feat(qa): 实现抗幻觉RAG问答、双语阅读、引用图谱与写作接口
+93078e4 feat(llm): 接入通义千问与向量持久化，带LLM缓存与重试
+3561da0 feat(parser): 实现PDF细粒度解析与OCR兜底
+9f58620 feat(llm): 接入通义千问与text-embedding，实现向量持久化、LLM缓存与指数退避重试

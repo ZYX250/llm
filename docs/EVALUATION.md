@@ -103,11 +103,11 @@
 | 多步成功率 | 1.0000 | 1.0000 |
 | 平均计划步数 | 1.17 | **1.75** |
 
-说明：线上评测让 AgentStateMachine 的 PlannerAgent 真正规划（有 API Key 时走 LLM），再按 `planner → executor → writer → critic` 执行；12 条任务的 `plan_source` 均为 `llm`，Critic 结果为 9 个 pass、3 个 warn、0 个 fail。线上平均初始计划步数 1.75（离线规则 1.17），表明 LLM 在复杂请求上确实给出了多步计划（例如 4 步），并非把规则序列固定为 1 步。但这是一次 12 任务的小样本运行，失败/波动未做重复采样；任务成功只衡量工具选择/顺序和 Critic，不等价于答案正确性。复现：`python eval/agent_eval.py --live`（需要 `.env` API key 和已入库论文；产出 `eval/agent_eval_report_live.json`）；离线 CI 入口仍为 `python eval/agent_eval.py`（产出 `eval/agent_eval_report.json`）。
+说明：线上评测让 AgentStateMachine 的 PlannerAgent 真正规划（有 API Key 时走 LLM），再按 `planner → executor → writer → critic` 执行；12 条任务的 `plan_source` 均为 `llm`，Critic 结果为 9 个 pass、3 个 warn、0 个 fail。线上平均初始计划步数 1.75（离线规则 1.17），表明 LLM 在复杂请求上确实给出了多步计划（例如 4 步），并非把规则序列固定为 1 步。但这是一次 12 任务的小样本运行，失败/波动未做重复采样；任务成功只衡量工具选择/顺序和 Critic，不等价于答案正确性。复现：`python eval/agent_eval.py --live`（需要 `.env` API key 和已入库论文；产出 `eval/agent_eval_report_live.json`）；离线 CI 入口仍为 `python eval/agent_eval.py`（产出 `eval/agent_eval_report.json`）。**注：以上 12/12 为固定 Planner→Executor 路径的历史结果；当前代码在有 API Key 时默认走 ReAct Function Calling 多轮路径，需联网重新运行 `--live` 验证，未重跑前不将旧数字外推到 ReAct 路径。**
 
 ### 4.4 测试与工程证据
 
-- `pytest tests -q`：**83 passed**（分组见 `VERIFY.md`）。
+- `pytest tests -q`：**110 passed**（分组见 `VERIFY.md`）。
 - 前端 build 与 GitHub Actions 通过；测试优先读取仓库 `pdf/`，CI 无需本地 `backend/papers`。
 - OCR / 解析证据：`baseline/ocr_check.json`（v1/v7 不走 OCR；v1_img 15/15 页走 OCR；541 页书仅 4 页走 OCR，说明触发器按页面而非整篇判定）。
 - v1↔v7 版本 diff 实测：摘要 BLEU 41.0→41.8、参考文献 36→40（新增 6、删除 2）；这是解析与对齐链路的案例级证据。
@@ -121,6 +121,7 @@
 5. **Agent**：线上 12 任务已运行，但只有一次、固定任务集，未重复采样；成功标准是工具选择/顺序 + Critic 非 fail + 答案非空，不衡量答案正确性；Critic 有 3 个 warn，语义正确性仍未判定。
 6. **解析**：扫描件 OCR 仍会有英文空格缺失；公式/复杂表格的 LaTeX/结构化还原有限；这些会影响下游检索/图谱，需要在论文处理流程中人工复核。
 7. **基准性质**：46 条校验样例是按当前策略人工构造的实现一致性测试，存在「按策略写样例」的构造效度风险；真实模型输出的分布、误杀率与跨模型稳健性仍需独立标注集验证。
+8. **前端与交互**：未接入 vue-tsc 类型检查与 ESLint（CI 仅有 vite build）；中英联动滚动按滚动比例同步而非段落锚点；PDF 阅读器只渲染 canvas、未启用文本层，不能划选文本。性能方面已补 `bench_perf.py` 与 `docs/PERFORMANCE.md`：541 页长书解析为真实文档实测，图谱为合成论文集合的后端图计算基准；**前端 ECharts 渲染帧率、多文档并发压测与重复采样仍缺**，合成数据不外推为真实论文图谱。
 
 ## 6 效度威胁（Threats to Validity）
 
@@ -144,7 +145,7 @@
 
 ```cmd
 cd backend
-.venv\Scripts\python.exe -m pytest tests -q          :: 83 passed
+.venv\Scripts\python.exe -m pytest tests -q          :: 110 passed
 .venv\Scripts\python.exe eval\run_eval.py            :: 检索 + rerank 消融
 .venv\Scripts\python.exe eval\critic_eval.py         :: 校验基准
 .venv\Scripts\python.exe eval\agent_eval.py          :: Agent 离线规划

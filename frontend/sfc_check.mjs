@@ -1,7 +1,9 @@
 import { readFileSync } from "fs";
 import { createRequire } from "module";
+import { resolve } from "path";
 
-const files = process.argv.slice(2);
+// 统一转绝对路径：createRequire 需要绝对路径，同时让相对路径调用也能工作
+const files = process.argv.slice(2).map((f) => resolve(f));
 const require = createRequire(files[0]); // 从第一个 .vue 文件位置向上解析 node_modules
 const { parse, compileTemplate } = require("@vue/compiler-sfc");
 

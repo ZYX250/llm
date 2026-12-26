@@ -2,15 +2,15 @@
 
 > 在本机依次执行以下命令，全部通过即代表改造无回归。预期输出写在各条下。
 
-## 1. 后端测试（83 条）
+## 1. 后端测试（110 条）
 
 ```cmd
 cd backend
 .venv\Scripts\python.exe -m pytest tests -q
 ```
-预期：`83 passed`（解析质量 8 + diff 4 + future_work 4 + rerank 4 + planner 7 + critic 5 + feedback 3 + graph_evidence 3 + endpoints 12 + 原有 24 + agent 3 + reviewer 6）。
+预期：`110 passed`（原 83 条 + ReAct 3 + GitHub 校验 6 + arXiv 追踪 2 + 旧 idea 校验 4 + 引用含金量 2 + 自动入库/正文引用定位 4 + CSV→TikZ 6）。
 
-注：测试优先读取仓库 `pdf/` 下的官方测试集，缺失时才回退 `backend/papers`；因此 GitHub CI 中也能完整跑通 83 条。
+注：测试优先读取仓库 `pdf/` 下的官方测试集，缺失时才回退 `backend/papers`；因此 GitHub CI 中也能完整跑通 110 条。
 
 ## 1.1 Agent 任务评测（离线 + 线上）
 
@@ -24,11 +24,11 @@ cd backend
 
 ## 2. 前端脚本语法（可选）
 
-```cmd
+```powershell
 cd frontend
-node sfc_check.mjs src\App.vue src\components\PdfReader.vue
+node sfc_check.mjs (Get-ChildItem src -Recurse -Filter *.vue | ForEach-Object { $_.FullName })
 ```
-预期：三行 `SFC OK ...`（模板语法编译通过；`npm run build` 的模板校验环节等价）。
+预期：11 行 `SFC OK ...`（App.vue + components 下 10 个组件，模板语法编译通过；`npm run build` 的模板校验环节等价）。
 
 ## 3. 前端构建（关键）
 

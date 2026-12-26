@@ -1,22 +1,26 @@
-# 前端模块（Vue 3 + Vite）
+# 前端模块（Vue 3 + Vite + TypeScript）
 
-「科研助手 Agent 系统」的前端界面。入口 `src/App.vue`，其余源码在 `src/`，静态资源在 `public/`。
+科研助手 Agent 系统的前端界面，按功能拆分为多个组件，共享状态在 `src/store.ts`。
 
-## 运行
+## 目录
 
-```powershell
+- `src/App.vue`：外壳（侧栏导航 + 当前模块路由 + 桌宠）
+- `src/components/HomeView.vue`：统一入口 + Agent 对话（Function Calling / ReAct 流式）
+- `src/components/LibraryView.vue`：文献库（上传 / 解析 / 去重 / 自动入库）
+- `src/components/QaView.vue`：抗幻觉 RAG 问答
+- `src/components/ReadView.vue`：双语阅读（连续滚动、双向引用跳转、KaTeX 公式、表格）
+- `src/components/PdfReader.vue`：PDF.js 原版渲染
+- `src/components/SearchView.vue`：arXiv 检索、GitHub 校验、领域追踪
+- `src/components/GraphView.vue`：引用图谱、基石论文、综述
+- `src/components/InsightView.vue`：版本演进、Future Work、旧 idea 程序化校验
+- `src/components/WriteView.vue`：写作与数据可视化 Copilot
+- `src/components/PetWidget.vue`：桌宠问答
+- `src/api.ts` / `src/markdown.ts` / `src/store.ts` / `src/theme.css`：接口、渲染、状态与主题
+
+## 启动
+
+```bash
 npm install
-npm run dev      # http://localhost:5173
+npm run dev      # http://localhost:5173（/api 代理到后端 8000）
+npm run build    # 产物在 dist/
 ```
-
-`vite.config.js` 已配置 `/api` → `http://127.0.0.1:8000` 的同源代理，**后端需先启动**，否则页面会拿不到数据。
-
-## 构建
-
-```powershell
-npm run build    # 产物输出到 dist/
-```
-
-## 完整文档
-
-安装运行、环境变量、评审模式、演示部署等说明，见仓库根目录 [README](../README.md)。

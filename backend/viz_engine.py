@@ -5,6 +5,8 @@ viz_engine.py — 数据可视化与学术图注 Copilot
 """
 import base64
 import io
+import math
+import re
 
 import matplotlib
 import pandas as pd
@@ -101,6 +103,82 @@ def make_radar3d(text, y_col=None):
     ax.set_title(f"3D {yc} by {xc}")
     plt.tight_layout()
     return _to_b64(fig)
+
+
+_TEX_MAP = {
+    "\\": r"\textbackslash{}", "{": r"\{", "}": r"\}", "%": r"\%",
+    "&": r"\&", "#": r"\#", "_": r"\_", "$": r"\$",
+    "~": r"\textasciitilde{}", "^": r"\textasciicircum{}",
+}
+
+
+def _tex_escape(s):
+    """转义 LaTeX 特殊字符：CSV 的列名/类别名常含 _、%、&，直接拼进 pgfplots 会编译失败。
+
+    必须单趟扫描：逐字符 replace 会把前一步刚引入的反斜杠再次转义
+    （% → \\% → \\textbackslash{}%），生成无法编译的脚本。
+    """
+    return re.sub(r"[\\{}%&#_$~^]", lambda m: _TEX_MAP[m.group(0)], str(s))
+
+
+def make_tikz(text, x_col=None, y_col=None, kind="line", max_rows=60):
+    """CSV → pgfplots/TikZ 矢量图脚本（离线确定性生成，不调用大模型）。
+
+    与 make_chart 共用同一套列挑选规则，保证「位图预览」和「导出脚本」
+    用的是同一份数据；max_rows 防止上万行 CSV 拼出无法编译的巨型坐标串。
+    """
+    df = read_csv(text).head(max_rows)
+    num_cols = [c for c in df.columns if pd.api.types.is_numeric_dtype(df[c])]
+    cat_cols = [c for c in df.columns if not pd.api.types.is_numeric_dtype(df[c])]
+    if y_col and y_col in df.columns:
+        yc = y_col
+    elif num_cols:
+        yc = num_cols[0]
+    else:
+        raise ValueError("找不到数值列")
+    xc = x_col if (x_col and x_col in df.columns) else (cat_cols[0] if cat_cols else df.columns[0])
+
+    # 含逗号的类别用 pgfplots 分组 {} 包住，否则会被 symbolic x coords 当成两个坐标
+    xs = ["{%s}" % _tex_escape(v) if "," in v else _tex_escape(v)
+          for v in df[xc].astype(str).tolist()]
+    coords = []
+    for xv, yv in zip(xs, df[yc].tolist()):
+        try:
+            num = float(yv)
+        except (TypeError, ValueError):
+            continue
+        if math.isnan(num) or math.isinf(num):
+            continue
+        coords.append("(%s,%.6g)" % (xv, num))
+    if not coords:
+        raise ValueError("没有可用于绘图的有效数值")
+
+    axis_opts = [
+        "width=0.85\\textwidth", "height=6cm",
+        "xlabel={%s}" % _tex_escape(xc), "ylabel={%s}" % _tex_escape(yc),
+        "symbolic x coords={%s}" % ",".join(xs),
+        "xtick=data", "grid=major",
+        "x tick label style={rotate=30,anchor=east}",
+    ]
+    if kind == "bar":
+        axis_opts.append("ybar")
+    addplot = "\\addplot[ybar,fill=blue!40] coordinates {" if kind == "bar" \
+        else "\\addplot[mark=*,blue,thick] coordinates {"
+
+    return (
+        "% 由科研助手 Agent 从 CSV 自动生成；需 \\usepackage{pgfplots}\n"
+        "\\begin{figure}[htbp]\n"
+        "\\centering\n"
+        "\\begin{tikzpicture}\n"
+        "\\begin{axis}[\n  " + ",\n  ".join(axis_opts) + "\n]\n" +
+        addplot + " ".join(coords) + "};\n"
+        "\\end{axis}\n"
+        "\\end{tikzpicture}\n"
+        "\\caption{%s vs %s, generated from CSV data.}\n" %
+        (_tex_escape(yc), _tex_escape(xc)) +
+        "\\label{fig:csv-plot}\n"
+        "\\end{figure}\n"
+    )
 
 
 def make_table(text):

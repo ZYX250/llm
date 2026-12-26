@@ -1,7 +1,7 @@
 # 前端集成与构建指南（FRONTEND_INTEGRATION）
 
-> 前端改动在 `frontend/src/App.vue` 与 `frontend/src/components/PdfReader.vue`（JS 已 `node --check` 校验）。
-> PDF.js 原版渲染与 KaTeX 已集成（见 §3）；`npm run build` 已在本机通过（18 modules，含 pdf.worker 资产）。
+> 前端已组件化：`frontend/src/App.vue` 仅保留外壳，各模块在 `frontend/src/components/*.vue`（脚本使用 TypeScript，`api.ts` / `store.ts` / `markdown.ts` 为共享 TS 模块，`theme.css` 为全局主题）。
+> PDF.js 原版渲染（连续滚动懒加载）与 KaTeX 已集成（见 §3）；`npm run build` 已在本机通过（41 modules，含 pdf.worker 资产）。
 
 ## 1 本机构建验证（必做）
 
@@ -16,8 +16,8 @@ npm run dev            # 本地预览 http://localhost:5173
 
 ## 2 已合入的阅读交互（无需额外依赖）
 
-- **原版PDF**：阅读页「原版PDF」按钮 → `<PdfReader :src="/api/papers/{id}/file" />`（PDF.js 画布渲染，支持翻页/缩放/自适应；后端 `GET /papers/{id}/file`）。
-- **引用跳转**：正文 `[n]` 可点击 → 参考文献浮层（数据来自 `/papers/{id}/parse` 的 references）。
+- **原版PDF**：阅读页「原版PDF」按钮 → `<PdfReader :src="/api/papers/{id}/file" :continuous="continuous" />`（PDF.js 画布渲染，支持翻页/缩放/自适应；连续滚动模式按需懒加载页面，后端 `GET /papers/{id}/file`）。
+- **双向引用跳转**：正文 `[n]` 可点击 → 参考文献浮层并在侧栏参考文献列表定位；点击参考文献条目 → 调 `/papers/{id}/cite/{n}` 找到正文出现页 → 跳页并高亮 `[n]`。
 - **划词翻译**：选中文字 → 浮层「翻译选中文字」→ `/translate`。
 - **中英对照联动滚动**：双栏按比例同步，附开关。
 - **QA Critic**：`/qa` 回答下方展示 Critic 校验（fail/warn 列出 issue）。
@@ -34,12 +34,12 @@ npm install
 
 ### 3.2 PDF.js（原版PDF 渲染）
 - 已接入阅读页「原版PDF」：`<PdfReader :src="'/api/papers/'+readPaper+'/file'" />`。
-- 组件 `frontend/src/components/PdfReader.vue` 支持翻页、缩放、按容器宽度自适应，加载失败有重试。
+- 组件 `frontend/src/components/PdfReader.vue` 支持翻页、缩放、按容器宽度自适应、连续滚动 + IntersectionObserver 按需渲染（541 页长文档不一次性建画布），加载失败有重试。
 - worker 导入为 `pdfjs-dist/build/pdf.worker.min.mjs?url`（v4 命名；升级到 v5+ 改成 `pdf.worker.mjs`）。
 - 文字选中/引用跳转/划词翻译仍在「原文/中英对照」文字模式（PDF.js 画布层不做文本选择）。
 
 ### 3.3 KaTeX（公式渲染）
-- 公式由 `index.html` 引入的 KaTeX 0.16.9（bootcdn）渲染；`App.vue` 的 `renderRich()` 处理 `\[...\]` / `\(...\)` / `$$...$$` / `$...$`，问答、摘要等富文本自动生效。
+- 公式由 `index.html` 引入的 KaTeX 0.16.9（bootcdn）渲染；`src/markdown.ts` 的 `renderRich()` / `renderFormula()` 处理 `\[...\]` / `\(...\)` / `$$...$$` / `$...$`，问答、解析公式页签与阅读正文的公式条自动生效；阅读页还会按页展示 HTML 表格与连续滚动页面。
 - 未引入 `katex` npm 包；若需完全离线，把 `katex.min.js`、`katex.min.css` 与字体文件放进 `frontend/public/katex/`，改 `index.html` 的引用即可。
 
 ## 5 端到端冒烟测试（可选）

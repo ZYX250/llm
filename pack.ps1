@@ -1,7 +1,8 @@
 ﻿# pack.ps1 —— 生成比赛提交用 ZIP
 #
 # 显式排除：真实密钥 .env、虚拟环境 .venv、node_modules、各类缓存、用户上传的论文、
-#           向量库、构建产物、遗留 _old 文件、ngrok.exe；另排除仓库专用的官方测试集 pdf/ 与基础证据 baseline/。
+#           向量库、构建产物、遗留 _old 文件、ngrok.exe；另排除仓库专用的官方测试集 pdf/（约 30MB，赛题方预置）。
+#           baseline/ 基础证据随包提交，便于评委在包内核复解析与 OCR 结果；证据索引见 docs/EVIDENCE_INDEX.md。
 # 打包完成后会重新读回 ZIP 条目做一次“泄漏检查”，一旦发现 .env / .venv 等立即报错退出。
 #
 # 用法：
@@ -22,7 +23,7 @@ if (-not $Output) { $Output = Join-Path $root "llm_competition.zip" }
 # 目录级排除（按路径段精确匹配，不误伤同名文件）
 $excludeDirNames = @(
     ".git", ".venv", "node_modules", "__pycache__", ".pytest_cache",
-    ".cache", "chroma_db", "papers", "dist", ".vscode", "pdf", "baseline"
+    ".cache", "chroma_db", "papers", "dist", ".vscode", "pdf"
 )
 
 # 文件级排除（-like 通配）

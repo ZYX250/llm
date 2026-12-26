@@ -8,21 +8,25 @@ agent.py — 多角色 Agent 状态机与工具编排
 5) `/agent/chat/stream` 会推送 state / step / token / replace / final 事件。
 """
 import json
+import os
 import re
 
 import critic
 import llm
 import planner
 import verify
+from tool_schemas import REACT_TOOLS
 
 # 工具注册表：name / 描述 / 所属模块
 TOOLS = [
     {"name": "rag_qa", "module": "模块二·抗幻觉问答", "desc": "对已入库的论文做单篇或多篇 RAG 问答，带原文溯源锚点与置信度"},
     {"name": "dedup", "module": "模块一·语义去重", "desc": "检测文献库中重复/相似版本的论文并给出核对建议"},
     {"name": "read_translate", "module": "模块三·双语阅读", "desc": "列出现有论文供中英对比阅读、逐页翻译"},
-    {"name": "arxiv_search", "module": "模块四·论文检索", "desc": "检索 arXiv 最新论文并推荐、标记可复现代码"},
+    {"name": "arxiv_search", "module": "模块四·论文检索", "desc": "检索 arXiv 最新论文并推荐、校验 GitHub 可复现性"},
     {"name": "graph_review", "module": "模块五·引用图谱", "desc": "生成引用图谱、找基石/衍生论文、写领域综述与未来方向"},
     {"name": "writing_copilot", "module": "模块六·写作Copilot", "desc": "论文框架、拓扑图脚本(TikZ/Mermaid/Graphviz)、CSV可视化、学术翻译"},
+    {"name": "ingest_papers", "module": "模块四·自动入库", "desc": "按论文名/arXiv 编号/参考文献列表自动下载入库并解析"},
+    {"name": "validate_ideas", "module": "模块五·旧 idea 校验", "desc": "程序化校验 Future Work 是否已被后续 arXiv 论文解决"},
     {"name": "general", "module": "通用", "desc": "无法归类时的一般性回答"},
 ]
 
@@ -34,6 +38,8 @@ TOOL_ACTION = {
     "arxiv_search": "论文检索",
     "graph_review": "引用图谱",
     "writing_copilot": "写作Copilot",
+    "ingest_papers": "论文自动入库",
+    "validate_ideas": "旧 idea 校验",
     "general": "通用",
 }
 
@@ -116,6 +122,7 @@ class AgentStateMachine:
     """
 
     MAX_REVISIONS = 1
+    MAX_REACT_STEPS = 6
 
     def __init__(self, query, history=None, run_tool=None, plan=None, stream=False):
         self.query = query
@@ -210,17 +217,117 @@ class AgentStateMachine:
             yield "token", {"delta": delta, "agent": "WriterAgent"}
         return text
 
-    def run(self):
-        try:
-            self.plan = self._get_plan()
-            yield self._transition("planning", "PlannerAgent", "生成有序工具计划",
-                                   plan=self.plan, plan_source=self.plan.get("source", ""))
-            yield self._transition("executing", "ExecutorAgent",
-                                   "执行 %d 个计划步骤" % len(self.plan.get("steps") or []))
-            yield from self._execute(self.plan)
+    # ---------------- ReAct：模型自主 Function Calling ----------------
+    REACT_SYSTEM = (
+        "你是「科研助手 Agent」，可以调用工具完成用户任务。必须遵守：\n"
+        "1. 需要论文原文/文献库/图谱/arXiv 检索等外部信息时，直接调用相应工具；可一次调用多个。\n"
+        "2. 拿到工具结果后先判断是否足够：不足可继续调用工具（例如先检索再问答），足够则给出最终回答，不要再调用工具。\n"
+        "3. 最终回答必须严格依据工具结果，禁止编造；涉及事实/数值/结论时，用 [n] 标注对应第 n 个工具结果"
+        "（按工具调用顺序编号），多个结果写 [1][2]。\n"
+        "4. 工具结果不足或调用失败时，明确说明证据不足或失败原因，不要猜测。\n"
+        "5. 用中文回答，简洁、有条理；最后可提示用户去对应模块查看。"
+    )
 
-            issues = ""
-            while True:
+    def _react_enabled(self):
+        if self.plan is not None:
+            return False
+        if os.getenv("AGENT_REACT", "1").strip() in ("0", "false", "False"):
+            return False
+        return bool(llm.API_KEY)
+
+    def _react_messages(self):
+        msgs = [{"role": "system", "content": self.REACT_SYSTEM}]
+        if self.history:
+            msgs += self.history[-8:]
+        msgs.append({"role": "user", "content": self.query})
+        return msgs
+
+    def _parse_tool_call(self, index, tc):
+        fn = (tc or {}).get("function") or {}
+        name = fn.get("name") or ""
+        args = fn.get("arguments")
+        if isinstance(args, str):
+            try:
+                args = json.loads(args) if args.strip() else {}
+            except Exception:
+                args = {}
+        if not isinstance(args, dict):
+            args = {}
+        return name, args, (tc or {}).get("id") or ("call_%d" % index)
+
+    def _call_tool(self, name, args):
+        q = args.get("query") or self.query
+        if not self.run_tool:
+            return {"note": "工具未绑定"}
+        try:
+            return self.run_tool(name, q, args)
+        except TypeError:
+            # 兼容旧的两参数工具实现
+            return self.run_tool(name, q)
+
+    def _react_phase(self):
+        """ReAct 执行阶段：模型可多轮 tool_calls，观察工具结果后继续规划或收敛。"""
+        yield self._transition("planning", "PlannerAgent",
+                               "ReAct：模型自主规划并按需调用工具")
+        messages = self._react_messages()
+        self._react_draft = ""
+        executing = False
+        for round_no in range(1, self.MAX_REACT_STEPS + 1):
+            resp = llm.chat_message(messages, tools=REACT_TOOLS, temperature=0.2)
+            if isinstance(resp, str):
+                resp = {"content": resp}
+            tcs = list((resp or {}).get("tool_calls") or [])
+            content = str((resp or {}).get("content") or "").strip()
+            if not tcs:
+                self._react_draft = content
+                break
+            if not executing:
+                executing = True
+                yield self._transition("executing", "ExecutorAgent",
+                                       "ReAct：执行模型发起的工具调用")
+            messages.append({"role": "assistant", "content": content or None, "tool_calls": tcs})
+            for tc in tcs:
+                name, args, call_id = self._parse_tool_call(len(self.steps) + 1, tc)
+                out = self._call_tool(name, args)
+                step = {"tool": name, "action": TOOL_ACTION.get(name, name),
+                        "round": round_no, "planned": False, "agent": "ExecutorAgent",
+                        "state": "executing", "args": args}
+                self.steps.append(step)
+                obs = _obs_text(out)
+                self.observations.append({"tool": name, "text": obs, "args": args})
+                yield "step", dict(step)
+                idx = len(self.observations)
+                messages.append({
+                    "role": "tool", "tool_call_id": call_id, "name": name,
+                    "content": "[%d] 工具 %s 的结果：\n%s" % (idx, name, obs),
+                })
+        self.plan = {
+            "goal": self.query,
+            "keywords": planner.extract_keywords(self.query),
+            "source": "react",
+            "steps": [
+                {"id": "step-%d" % (i + 1), "tool": s["tool"],
+                 "params": {"query": (s.get("args") or {}).get("query") or self.query,
+                            **(s.get("args") or {})},
+                 "why": "ReAct 模型自主决策"}
+                for i, s in enumerate(self.steps)
+            ],
+        }
+
+    def _write_and_critique(self, initial_draft=""):
+        """Writer → Critic 循环（失败触发有限次修订），ReAct 与固定路径共用。"""
+        issues = ""
+        need_write = True
+        if initial_draft.strip():
+            self.draft = initial_draft.strip()
+            need_write = False
+            yield self._transition("drafting", "WriterAgent",
+                                   "采用 ReAct 模型基于工具结果的回答")
+            if self.stream:
+                for k in range(0, len(self.draft), 24):
+                    yield "token", {"delta": self.draft[k:k + 24], "agent": "WriterAgent"}
+        while True:
+            if need_write:
                 target = "revising" if self.revision_rounds else "drafting"
                 yield self._transition(target, "WriterAgent",
                                        "根据 Critic 反馈修订" if issues else "根据工具结果撰写草稿")
@@ -233,34 +340,63 @@ class AgentStateMachine:
                 else:
                     text = self._chat_write(messages)
                 self.draft = (text or "").strip() or "已按计划完成相关操作，请前往对应模块查看。"
-                yield self._transition("critiquing", "CriticAgent", "执行引用/数值/目标校验")
-                v, crit = _critic_result(self.draft, self.observations, self.plan)
-                self.verdict, self.crit = v, crit
-                if crit.get("status") != "fail" or self.revision_rounds >= self.MAX_REVISIONS:
-                    break
-                self.revision_rounds += 1
-                issues = "; ".join(
-                    "%s：%s" % (i.get("code", ""), i.get("detail", ""))
-                    for i in (crit.get("issues") or [])[:4]
-                )
+                need_write = False
+            yield self._transition("critiquing", "CriticAgent", "执行引用/数值/目标校验")
+            v, crit = _critic_result(self.draft, self.observations, self.plan)
+            self.verdict, self.crit = v, crit
+            if crit.get("status") != "fail" or self.revision_rounds >= self.MAX_REVISIONS:
+                break
+            self.revision_rounds += 1
+            issues = "; ".join(
+                "%s：%s" % (i.get("code", ""), i.get("detail", ""))
+                for i in (crit.get("issues") or [])[:4]
+            )
+            need_write = True
 
-            self.crit["revision_rounds"] = self.revision_rounds
-            if self.crit.get("status") == "fail":
-                answer = verify.finalize_answer(self.draft, self.verdict)
-                yield self._transition("refused", "AgentStateMachine", "Critic 未通过，拒答")
-            else:
-                answer = self.draft
-                yield self._transition("done", "AgentStateMachine", "Critic 通过")
-            yield "final", {
-                "answer": answer,
-                "plan": _plan_of(self.steps),
-                "planned_steps": self.plan.get("steps") or [],
-                "verify": self.verdict,
-                "critic": self.crit,
-                "plan_source": self.plan.get("source", ""),
-                "states": self.trace,
-                "revision_rounds": self.revision_rounds,
-            }
+        self.crit["revision_rounds"] = self.revision_rounds
+        if self.crit.get("status") == "fail":
+            answer = verify.finalize_answer(self.draft, self.verdict)
+            yield self._transition("refused", "AgentStateMachine", "Critic 未通过，拒答")
+        else:
+            answer = self.draft
+            yield self._transition("done", "AgentStateMachine", "Critic 通过")
+        yield "final", {
+            "answer": answer,
+            "plan": _plan_of(self.steps),
+            "planned_steps": self.plan.get("steps") or [],
+            "verify": self.verdict,
+            "critic": self.crit,
+            "plan_source": self.plan.get("source", ""),
+            "states": self.trace,
+            "revision_rounds": self.revision_rounds,
+        }
+
+    def _run_fixed(self):
+        self.plan = self._get_plan()
+        yield self._transition("planning", "PlannerAgent", "生成有序工具计划",
+                               plan=self.plan, plan_source=self.plan.get("source", ""))
+        yield self._transition("executing", "ExecutorAgent",
+                               "执行 %d 个计划步骤" % len(self.plan.get("steps") or []))
+        yield from self._execute(self.plan)
+        yield from self._write_and_critique("")
+
+    def run(self):
+        try:
+            if self._react_enabled():
+                try:
+                    yield from self._react_phase()
+                    yield from self._write_and_critique(self._react_draft)
+                    return
+                except Exception as e:
+                    # ReAct 链路失败：清掉半截状态，回退固定 Planner→Executor 流程
+                    print("[Agent] ReAct 失败，回退固定流程：", e)
+                    self.steps, self.observations = [], []
+                    self.plan = None
+                    self.trace = []
+                    self.state = "init"
+                    self.revision_rounds = 0
+                    self.draft = ""
+            yield from self._run_fixed()
         except Exception as e:
             yield "final", {"plan": _plan_of(self.steps), "answer": "", "error": str(e),
                             "states": self.trace}

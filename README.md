@@ -4,8 +4,9 @@
 支持 PDF 多模态细粒度解析、抗幻觉 RAG 问答、版式感知双语阅读、论文检索追踪、引用图谱与综述、学术写作与可视化 Copilot。
 
 ## 技术栈
-- **后端**：Python + FastAPI，模块化设计（LLM 封装 / PDF 解析 / 混合检索 RAG / 图算法 / 数据可视化 / arXiv 检索 / Agent 编排）
-- **前端**：Vue 3 + Vite + ECharts（本地化，离线可用）+ PDF.js（原版 PDF 渲染）+ KaTeX（公式）
+- **后端**：Python + FastAPI，模块化设计（LLM 封装 / PDF 解析 / 混合检索 RAG / 图算法 / 数据可视化 / arXiv 检索 / 领域追踪 / GitHub 校验 / Agent ReAct 编排）
+- **前端**：Vue 3 + Vite + **TypeScript**（`lang="ts"` 组件 + `.ts` 共享模块）+ ECharts（本地化，离线可用）+ PDF.js（原版 PDF 渲染，连续滚动按需渲染）+ KaTeX（公式）
+- **Agent**：OpenAI 兼容 **Function Calling**（`llm.chat_message(tools=…)`）+ 多轮 ReAct 动态规划（观察工具结果后继续调用或收敛），无 API Key / 异常时自动回退固定 Planner→Executor 流程
 - **大模型**：阿里云百炼 DashScope（通义千问 qwen-plus + text-embedding-v3）
 
 ## 目录结构
@@ -13,7 +14,7 @@
 llm_competition/
 ├── start.py             # 一键启动（后端+前端同时拉起，Ctrl+C 停止）
 ├── pack.ps1             # 打包提交 ZIP（排除 .env/.venv/node_modules/缓存/_old，含泄漏检查）
-├── deploy_server.sh     # 云服务器(Ubuntu)一键部署：nginx 反代 + systemd 自启（提交要求 2.4 在线演示）
+├── deploy_server.sh     # 可选：云服务器(Ubuntu)一键部署：nginx 反代 + systemd 自启
 ├── deploy_demo.ps1      # 本地 Windows 一键演示（含 ngrok 隧道，适合现场答辩）
 ├── README.md
 ├── docs/                # TECHNICAL / EVALUATION / RELATED_WORK / DEFENSE / INNOVATION / VIDEO_SCRIPT
@@ -24,24 +25,34 @@ llm_competition/
 │   ├── pdf_parser.py      # PDF 多模态细粒度解析（矢量/OCR/标题树/表格/公式/参考文献/分块，支持进度回调）
 │   ├── vectorstore.py     # 向量库 + 稀疏&Dense双路检索，RRF 融合定序(RAG)
 │   ├── graph_engine.py    # 引用图谱 + PageRank/中介中心性挖掘基石论文
-│   ├── viz_engine.py      # CSV 数据可视化 + 学术 Figure Caption
-│   ├── arxiv_engine.py    # arXiv 检索 + GitHub 可复现标记 + 个性化推荐
-│   ├── agent.py           # 多角色 Agent 状态机：Planner→Executor→Writer→Critic，token 流式
+│   ├── viz_engine.py      # CSV 数据可视化 + 学术 Figure Caption + pgfplots/TikZ 矢量脚本导出
+│   ├── arxiv_engine.py    # arXiv 检索（支持按时间排序）+ 个性化推荐
+│   ├── github_engine.py   # GitHub REST API 真实校验（存在性/star/license/归档）
+│   ├── tracker.py         # arXiv 领域定时追踪（后台线程 + 持久化收件箱）
+│   ├── idea_validation.py # Future Work 旧 idea 程序化校验（时间线 + 相似度）
+│   ├── tool_schemas.py    # Function Calling 工具 schema
+│   ├── agent.py           # ReAct Function Calling 多轮循环 + Planner→Executor→Writer→Critic 状态机，token 流式
 │   ├── planner.py         # 任务规划（规则 / LLM JSON，参数化步骤）
 │   ├── critic.py          # 最终回答校验（引用 / 数值 / 目标覆盖）
 │   ├── rerank.py          # 两阶段检索重排（离线关键词兜底，预留 cross-encoder）
 │   ├── requirements.txt
 │   ├── verify.py          # 抗幻觉程序判定（引用白名单 + 逐句数值回查 + 拒答）
-│   ├── tests/             # pytest：83 条（解析 / 检索 / 版本 / Agent / Critic / 端点 / 评审只读等）
+│   ├── tests/             # pytest：110 条（解析 / 检索 / 版本 / Agent / Critic / 端点 / 评审只读等）
 │   ├── eval/              # qa_set / critic_cases / agent_tasks 与离线评测脚本
 │   ├── .env               # 配置 DASHSCOPE_API_KEY（必需，从 .env.example 复制）
 │   └── papers/            # 论文落盘目录（parse.json + meta.json 持久化）
 └── frontend/
-    ├── src/App.vue        # 六大模块前端界面
-    ├── src/components/PdfReader.vue  # PDF.js 原版渲染
+    ├── src/App.vue        # 外壳（侧栏导航 + 模块路由 + 桌宠）
+    ├── src/components/    # 组件化：HomeView / LibraryView / QaView / ReadView / SearchView /
+    │                      #          GraphView / InsightView / WriteView / PdfReader / PetWidget
+    ├── src/api.ts         # 统一请求 / SSE / 转义工具（TypeScript）
+    ├── src/store.ts       # 跨模块共享状态（papers / 当前视图 / QA 请求）
+    ├── src/markdown.ts    # Markdown 子集 + KaTeX 公式渲染
+    ├── src/theme.css      # 全局主题样式
+    ├── tsconfig.json      # TypeScript 配置（组件脚本为 lang="ts"）
     ├── vite.config.js     # /api 代理到 8000
     ├── public/echarts.min.js  # ECharts 本地化（离线可用）
-    └── index.html         # 引用本地 ECharts + CDN KaTeX（渲染问答公式）
+    └── index.html         # 引用本地 ECharts + CDN KaTeX（渲染公式）
 ```
 
 ## Docker 一键部署（评审环境推荐）
@@ -112,10 +123,10 @@ npm run dev
 |---|---|---|---|
 | 模块一 · PDF管理与细粒度解析 | 📁 文献库 | `/upload` `/parse/{id}/status` `/papers/{id}/parse` | 批量上传、**异步解析+进度条**、语义去重、扫描件OCR、标题树/表格/公式/参考文献 |
 | 模块二 · 抗幻觉知识问答 | 💬 智能问答 | `/qa` `/qa/stream` | 混合检索 RAG（RRF 融合定序）+ 程序判定(verify) 抗幻觉 + 流式回答 + `[1][2]` 溯源编号 + **置信度分级** |
-| 模块三 · 版式感知阅读翻译 | 📖 双语阅读 | `/papers/{id}/read` `/translate` | 分页阅读、标题树导航、中英对照、字号/跳页、整篇翻译 |
-| 模块四 · 论文检索追踪 | 🔍 检索追踪 | `/search/arxiv` | arXiv 检索、GitHub可复现标记、个性化推荐、结果画像 |
-| 模块五 · 引用图谱与综述 | 🕸 引用图谱 | `/graph` `/graph/summary` | 引用拓扑图(ECharts)、基石/衍生论文、PageRank影响力条、综述+Future Work |
-| 模块六 · 写作与可视化 | ✍️ 写作Copilot | `/writing/*` `/viz/csv` `/translate` | 无幻觉论文框架、TikZ/Mermaid/Graphviz脚本、CSV图表+Caption、翻译 |
+| 模块三 · 版式感知阅读翻译 | 📖 双语阅读 | `/papers/{id}/read` `/papers/{id}/cite/{n}` `/translate` | 连续滚动阅读、标题树导航、中英对照联动滚动、**正文 [n] ↔ References 双向跳转**、KaTeX 公式与表格渲染、PDF 连续懒加载 |
+| 模块四 · 论文检索追踪 | 🔍 检索追踪 | `/search/arxiv` `/ingest/arxiv` `/tracking/*` `/github/check` | arXiv 检索、**GitHub API 真实校验**（stars/license/归档）、**按论文名/参考文献自动下载入库**、**领域追踪定时抓取**、个性化推荐、结果画像 |
+| 模块五 · 引用图谱与综述 | 🕸 引用图谱 | `/graph` `/graph/summary` `/graph/idea-validation` | 引用拓扑图(ECharts)、**引用含金量过滤（剔除应付式引用）**、基石/衍生论文、PageRank影响力条、综述+Future Work、**旧 idea 程序化校验（时间线+相似度）** |
+| 模块六 · 写作与可视化 | ✍️ 写作Copilot | `/writing/*` `/viz/csv` `/translate` | 无幻觉论文框架、TikZ/Mermaid/Graphviz脚本、CSV图表+Caption+一键导出 pgfplots/TikZ 矢量脚本、翻译 |
 
 ## 系统架构
 ```
@@ -142,7 +153,8 @@ npm run dev
 - **向量库持久化**：论文解析结果与元数据落盘到 `backend/papers/*.json`，重启自动恢复，不丢失文献库与图谱。
 - **LLM 结果缓存**：`llm.py` 内置磁盘缓存（默认 7 天 TTL），重复问题/翻译直接命中，省 token、提速、防抖。
 - **长 PDF 异步解析**：上传即返回，后台线程解析，前端实时进度条；541 页长文档不再阻塞接口。
-- **Agent 多步编排**：PlannerAgent 规划 → ExecutorAgent 执行工具 → WriterAgent 撰写 → CriticAgent 校验/触发修订；状态迁移与最终回答 token 流式通过 SSE 推送。
+- **Agent ReAct + Function Calling**：有 API Key 时模型通过 `tools` schema 自主发起多轮 `tool_calls`，观察工具结果后继续调用或收敛；Executor/Writer/Critic 状态迁移与最终回答 token 流式通过 SSE 推送。无 API Key 或异常时自动回退固定 Planner→Executor 流程，保证离线可用与测试可复现。
+- **模块四/五闭环**：论文名/参考文献自动入 arXiv 下载入库；后台线程定时追踪主题并落盘收件箱；GitHub REST API 真实校验仓库；图谱按正文 `[n]` 出现次数剔除应付式引用；Future Work 用「后续论文时间线 + embedding/词集合相似度」程序化判定是否已被解决，而非仅靠 prompt。
 - **抗幻觉增强**：QA 系统提示加入护栏（禁止臆造、证据不足明确说明、区分事实与推测）；返回命中**置信度分级**（高/中/低）与原文锚点。
 - **ECharts 本地化**：图表库下载到本地，离线也能生成引用图谱。
 
@@ -155,17 +167,18 @@ npm run dev
 `pdf/` 与 `baseline/` 保留在 GitHub 仓库用于复现与证据核验，不进入提交 ZIP（`pack.ps1` 已排除）。
 
 ## 验证要点（对应评审）
-- **Agent/工作流（35%）**：`/agent/chat` 与 `/agent/chat/stream` 走 PlannerAgent→ExecutorAgent→WriterAgent→CriticAgent 状态机（共享黑板、显式 state 事件、Critic 失败触发修订）；WriterAgent 最终回答 token 级流式；会话记忆落盘
+- **Agent/工作流（35%）**：`/agent/chat` 与 `/agent/chat/stream` 默认走 **ReAct Function Calling**（`llm.chat_message(tools=…)`，模型可多轮调用 `rag_qa / arxiv_search / ingest_papers / graph_review / validate_ideas / writing_copilot` 等工具，观察结果后继续规划或收敛）；无 API Key 时回退 PlannerAgent→ExecutorAgent→WriterAgent→CriticAgent 状态机（共享黑板、显式 state 事件、Critic 失败触发修订）；会话记忆落盘
 - **抗幻觉 RAG**：混合检索（RRF 融合定序）+ 回答带 `[1][2]` 引用编号 + **程序判定层**（引用越界判 fail、数值无出处判 fail、误引判 warn）+ 置信度分级
-- **多模态解析**：扫描件自动 OCR、标题树、公式（数学字体启发式）、表格、参考文献，长文档异步解析
-- **工程可复现**：模块化解耦、requirements.txt、磁盘持久化、结果缓存、本地 ECharts、83 条 pytest
+- **多模态解析**：扫描件自动 OCR、标题树、公式（数学字体启发式）、表格、参考文献，长文档异步解析；阅读页用 KaTeX 渲染公式、HTML 表格原样展示
+- **阅读交互**：正文 `[n]` 点击弹出参考文献并在侧栏定位；参考文献列表点击回跳正文引用页并高亮；中英双栏比例联动滚动；连续滚动 + PDF 按需懒加载
+- **工程可复现**：模块化解耦（后端 17 个模块 / 前端 10 个组件 + TS 共享模块）、requirements.txt、磁盘持久化、结果缓存、本地 ECharts、**110 条 pytest**
 ## 运行测试与打包
 
 ```cmd
 cd backend
 .venv\Scripts\python.exe -m pytest tests -q
 ```
-预期 `83 passed`，覆盖解析质量、语义去重、RRF 检索、版本 diff、Future Work、rerank、Planner/Critic、Agent 多角色状态机与 token 流式、评审只读端点、引用图谱与抗幻觉引用校验。
+预期 `110 passed`，覆盖解析质量、语义去重、RRF 检索、版本 diff、Future Work、rerank、Planner/Critic、Agent 状态机与 token 流式、**ReAct Function Calling 多轮循环**、评审只读端点、引用图谱、**引用含金量过滤**、**自动入库/正文引用定位**、**GitHub 校验**、**arXiv 追踪**、**旧 idea 校验**与抗幻觉引用校验。
 
 测试优先读取仓库 `pdf/` 下的官方测试集，CI 无需本地 `backend/papers` 也能跑通。
 
@@ -174,7 +187,7 @@ Agent 任务成功率评测：
 cd backend
 .venv\Scripts\python.exe eval\agent_eval.py
 ```
-离线规则规划 `task_success_rate` 1.0（12/12，多步任务 2/2，平均计划 1.17 步）；`--live` 走真实 API 的 AgentStateMachine，2026-12-18 实测 12/12 成功、2/2 多步、平均初始计划 **1.75 步**，Critic 9 pass / 3 warn / 0 fail，报告见 `backend/eval/agent_eval_report_live.json`。
+离线规则规划 `task_success_rate` 1.0（12/12，多步任务 2/2，平均计划 1.17 步）；`--live` 走真实 API 的 AgentStateMachine，2026-12-18 实测 12/12 成功、2/2 多步、平均初始计划 **1.75 步**，Critic 9 pass / 3 warn / 0 fail，报告见 `backend/eval/agent_eval_report_live.json`。**注：该 12/12 为固定规划路径历史结果，当前默认 ReAct Function Calling 路径的 live 评测需联网重跑。**
 
 ## 评测与学术证据
 
@@ -214,9 +227,9 @@ curl "http://127.0.0.1:8000/reviewer/info?token=<TOKEN>"
 对外演示（隧道/公网）时把 `ALLOW_ORIGINS` 设为 `*`，服务会自动关闭 `allow_credentials`，
 避免 `allow_origins=["*"]` 与凭证共用这个浏览器禁止的非法组合。
 
-## 部署到云服务器（在线演示 · 提交要求 2.4）
+## 部署到云服务器（可选 · 公网在线演示）
 
-比赛提交要求 **2.4 在线演示**：提供可公网访问的在线演示地址，评审期间须保持服务可用（2.2 演示视频仍需单独提交，二者不互替）。按下列步骤把服务部署到一台常开的云服务器（systemd 托管、开机自启、崩溃自愈，nginx 反代 `/api`），评委用固定公网地址即可访问，无需本地电脑开机。
+本次提交的演示交付以 **2.2 演示视频**为准；按评审组说明，已提供演示视频时无需另附公网常驻地址。若评审需要固定公网访问，可按下列步骤把服务部署到一台常开的云服务器（systemd 托管、开机自启、崩溃自愈，nginx 反代 `/api`），评委用公网地址即可访问；相关部署设计同时作为环境可复现性的工程证据保留。
 
 前置：Ubuntu 22.04 云服务器（2 核 2G 足够，LLM 走 DashScope 云端 API 无需 GPU）；云控制台安全组放行 22 与 80 入站。
 
