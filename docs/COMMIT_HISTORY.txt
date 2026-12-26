@@ -1,4 +1,6 @@
-﻿3e13e3e pack: include only latest technical document PDF in submission ZIP
+﻿7ea685a pack: keep only judge-facing docs in submission ZIP
+3d9c056 docs: refresh commit history snapshot
+3e13e3e pack: include only latest technical document PDF in submission ZIP
 1ed18d4 docs: align upload baseline inclusion and video slot; refresh commit history
 58edb64 Avoid UnicodeEncodeError in start.py console output
 d5a4719 Add ReAct live eval, real cross-encoder, semantic verification, answer-level pilot, frontend checks
